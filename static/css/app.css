@@ -1319,7 +1319,7 @@ textarea:focus-visible,
 }
 
 .hours-card {
-    padding: 2.7rem 2.2rem;
+    padding: 2rem 2.2rem 2.7rem;
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
