@@ -1,34 +1,46 @@
+﻿{#  Role D: Ruizhe Zheng 24107708 — the stylist's day #}
 {% extends "staff/baseStylist.html" %}
 
-<!--  Role D: Ruizhe Zheng 24107708 -->
-<!-- 员工端页面，展示当日日程 -->
-
 {% block stylist_service %}
-<div id="daily_schedule">
-    {% if scheduleDay %}
-    {% for appointment in scheduleDay %}
-    <div class="appointment-crad" data-id="{{appointment.id}}">
-        <p class="font_subtopic">service: {{ appointment.service.name }}</p>
-        <p class="font_text">customer: {{ appointment.customer.name }}</p>
-        <p class="font_text">stylist: {{ appointment.stylist.name }}</p>
-        <p class="font_text">price: {{ appointment.agreed_price_minor }}</p>
-        <p class="font_text">workstation type: {{ appointment.workstation.workstation_type }}</p>
-        <p class="font_text">workstion id: {{ appointment.workstation.id }}</dp>
-        <p class="font_text">start time: {{ appointment.starts_at.strftime("%Y-%m-%d %H:%M") }}</p>
-        <p class="font_text">end time: {{ appointment.ends_at.strftime("%Y-%m-%d %H:%M") }}</p>
-        <p class="font_text" id="state_{{appointment.id}}">state: {{ appointment.status }}</p>
-        <div class="buttons">
-            <button class="font_text" class="complete_btn" data-action="complete"
-                data-id="{{appointment.id}}">complete</button>
-            <button class="font_text" class="cancel_btn" data-action="cancel"
-                data-id="{{appointment.id}}">cancel</button>
-            <button class="font_text" class="no_show_btn" data-action="noshow" data-id="{{appointment.id}}">no
-                show</button>
-        </div>
+<div class="admin-block">
+    <div class="admin-block__head">
+        <h2>Today</h2>
+        <span class="muted">{{ scheduleDay|length if scheduleDay else 0 }} appointment{{ "" if scheduleDay and scheduleDay|length == 1 else "s" }}</span>
     </div>
-    {% endfor %}
+
+    {% if scheduleDay %}
+    <div class="schedule-grid">
+        {% for appointment in scheduleDay %}
+        <article class="card card--pad schedule-card" data-id="{{ appointment.id }}">
+            <div class="admin-block__head">
+                <h3>{{ appointment.service.name }}</h3>
+                <span class="badge badge--{{ appointment.status }}">{{ appointment.status|capitalize }}</span>
+            </div>
+
+            <dl class="facts">
+                <dt>Customer</dt>
+                <dd>{{ appointment.customer.name }}</dd>
+
+                <dt>Time</dt>
+                <dd>{{ appointment.starts_at.strftime("%H:%M") }} – {{ appointment.ends_at.strftime("%H:%M") }}</dd>
+
+                <dt>Chair</dt>
+                <dd>{{ appointment.workstation.workstation_type }} #{{ appointment.workstation.id }}</dd>
+
+                <dt>Price</dt>
+                <dd><span class="price">{{ '%.2f' % (appointment.agreed_price_minor / 100) }}</span></dd>
+            </dl>
+
+            <div class="actions">
+                <button type="button" class="btn btn--sm" data-action="complete" data-id="{{ appointment.id }}">Complete</button>
+                <button type="button" class="btn btn--sm btn--ghost" data-action="cancel" data-id="{{ appointment.id }}">Cancel</button>
+                <button type="button" class="btn btn--sm btn--ghost" data-action="noshow" data-id="{{ appointment.id }}">No show</button>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
     {% else %}
-    <p>No schedule today</p>
+    <div class="empty">Nothing booked for today.</div>
     {% endif %}
 </div>
 {% endblock %}

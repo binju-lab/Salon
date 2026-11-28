@@ -1,43 +1,39 @@
+﻿{#  Role D: Ruizhe Zheng 24107708 — working shifts #}
 {% extends "admin/baseAdmin.html" %}
 
-<!--  Role D: Ruizhe Zheng 24107708 -->
-<!-- 管理：班次页面 -->
-
 {% block admin_service %}
-<div class="admin_service">
-    <div class="admin_service_head">
-        <p class="font_subtopic">Current Shifts:</p>
-        <button> add a shift </button>
+<div class="admin-block">
+    <div class="admin-block__head">
+        <h2>Shifts</h2>
+        <button type="button" class="btn btn--sm">Add a shift</button>
     </div>
-    <div id="working_shift_table">
-        <table>
+
+    <div class="table-wrap">
+        <table class="grid">
             <thead>
                 <tr>
-                    <th class="font_text">id</th>
-                    <th class="font_text">stylist</th>
-                    <th class="font_text">work date</th>
-                    <th class="font_text">time</th>
-                    <th class="font_text">operation</th>
+                    <th scope="col">Stylist</th>
+                    <th scope="col">Day</th>
+                    <th scope="col">Hours</th>
+                    <th scope="col">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for shift in working_shifts %}
                 <tr data-id="{{ shift.id }}">
-                    <td class="font_text">{{ shift.id }}</td>
-                    <td class="font_text">#{{ shift.stylist_id }} {{ shift.stylist.name }}</td>
-                    <td class="font_text">{{ shift.work_date.strftime("%Y-%m-%d") }}</td>
-                    <td class="font_text">{{ shift.start_time.strftime("%H:%M") }}-{{ shift.end_time.strftime("%H:%M")
-                        }}</td>
-                    <td class="font_text">
-                        <div class="buttons">
-                            <button> edit </button>
-                            <button> delete </button>
+                    <td>#{{ shift.stylist_id }} {{ shift.stylist.name }}</td>
+                    <td>{{ shift.work_date.strftime("%a %d %b %Y") }}</td>
+                    <td>{{ shift.start_time.strftime("%H:%M") }} – {{ shift.end_time.strftime("%H:%M") }}</td>
+                    <td class="is-actions">
+                        <div class="actions">
+                            <button type="button" class="btn btn--sm">Edit</button>
+                            <button type="button" class="btn btn--sm btn--ghost">Remove</button>
                         </div>
                     </td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td class="font_text" colspan="6">No working shift record</td>
+                    <td colspan="4">No shift yet.</td>
                 </tr>
                 {% endfor %}
             </tbody>

@@ -1,47 +1,42 @@
+{#  Role D: Ruizhe Zheng 24107708 — every appointment #}
 {% extends "admin/baseAdmin.html" %}
 
-<!--  Role D: Ruizhe Zheng 24107708 -->
-<!-- 管理：总览（appointments）页面 -->
-
 {% block admin_service %}
-<div class="table_outline" id="appointment_table">
-    <table>
-        <thead>
-            <tr>
-                <th class="font_text">id</th>
-                <th class="font_text">customer</th>
-                <th class="font_text">stylist</th>
-                <th class="font_text">service</th>
-                <th class="font_text">workstation</th>
-                <th class="font_text">time</th>
-                <th class="font_text">price</th>
-                <th class="font_text">state</th>
-                <th class="font_text">arrived at</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for appointment in appointments %}
-            <tr data-id="{{ appointment.id }}">
-                <td class="font_text">{{ appointment.id }}</td>
-                <td class="font_text">#{{ appointment.customer_id }} {{ appointment.customer.name }}</td>
-                <td class="font_text">#{{ appointment.stylist_id }} {{ appointment.stylist.name }}</td>
-                <td class="font_text">#{{ appointment.service_id }} {{ appointment.service.name }}</td>
-                <td class="font_text">#{{ appointment.workstation_id }} {{ appointment.workstation.workstation_type }}
-                </td>
-                <td class="font_text">{{ appointment.starts_at.strftime("%Y-%m-%d") }}<br>
-                    {{ appointment.starts_at.strftime("%H:%M") }}-{{ appointment.ends_at.strftime("%H:%M") }}</td>
-                <td class="font_text">{{ appointment.agreed_price_minor }}</td>
-                <td class="font_text" id="state_{{ appointment.id }}">{{ appointment.status }}</td>
-                <td class="font_text">
-                    {{ appointment.arrived_at.strftime("%H:%M") if appointment.arrived_at else '-' }}
-                </td>
-            </tr>
-            {% else %}
-            <tr>
-                <td class="font_text" colspan="14">No appointment record</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+<div class="admin-block">
+    <div class="admin-block__head">
+        <h2>Appointments</h2>
+        <span class="muted">Newest first.</span>
+    </div>
+
+    <div class="table-wrap table-wrap--scroll">
+        <table class="grid">
+            <thead>
+                <tr>
+                    <th scope="col">Time</th>
+                    <th scope="col">Customer</th>
+                    <th scope="col">Stylist</th>
+                    <th scope="col">Service</th>
+                    <th scope="col">Price</th>
+                    <th scope="col">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for appointment in appointments %}
+                <tr data-id="{{ appointment.id }}">
+                    <td>{{ appointment.starts_at.strftime("%d %b") }} · {{ appointment.starts_at.strftime("%H:%M") }}–{{ appointment.ends_at.strftime("%H:%M") }}</td>
+                    <td>{{ appointment.customer.name }}</td>
+                    <td>{{ appointment.stylist.name }}</td>
+                    <td>{{ appointment.service.name }}</td>
+                    <td><span class="price">{{ '%.2f' % (appointment.agreed_price_minor / 100) }}</span></td>
+                    <td><span class="badge badge--{{ appointment.status }}">{{ appointment.status|capitalize }}</span></td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6">No appointment yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 {% endblock %}

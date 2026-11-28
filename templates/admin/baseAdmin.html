@@ -1,24 +1,19 @@
+{#  Role D: Ruizhe Zheng 24107708 — admin shell #}
 {% extends "staff/baseSA.html" %}
 
-<!--  Role D: Ruizhe Zheng 24107708 -->
-<!-- 
-管理端页面 
-链接跳转六张表格
--->
-
 {% block nav %}
-<p>Navigation:</p>
-<a href="{{ url_for('admin.services') }}" class="font_link"> services </a>
-<a href="{{ url_for('admin.staff_services') }}" class="font_link"> staff_services </a>
-<a href="{{ url_for('admin.workstations') }}" class="font_link"> workstations </a>
-<a href="{{ url_for('admin.shifts') }}" class="font_link"> shifts </a>
-<a href="{{ url_for('admin.unavailability') }}" class="font_link"> unavailability </a>
-<a href="{{ url_for('admin.overview') }}" class="font_link"> Appointments-overview </a>
+<nav class="subnav" aria-label="Admin sections">
+    {% set here = request.endpoint or '' %}
+    <a href="{{ url_for('admin.services') }}" {% if here.startswith('admin.service') %}aria-current="page"{% endif %}>Services</a>
+    <a href="{{ url_for('admin.staff_services') }}" {% if here == 'admin.staff_services' %}aria-current="page"{% endif %}>Staff services</a>
+    <a href="{{ url_for('admin.workstations') }}" {% if here == 'admin.workstations' %}aria-current="page"{% endif %}>Workstations</a>
+    <a href="{{ url_for('admin.shifts') }}" {% if here == 'admin.shifts' %}aria-current="page"{% endif %}>Shifts</a>
+    <a href="{{ url_for('admin.unavailability') }}" {% if here == 'admin.unavailability' %}aria-current="page"{% endif %}>Unavailability</a>
+    <a href="{{ url_for('admin.overview') }}" {% if here == 'admin.overview' %}aria-current="page"{% endif %}>Appointments</a>
+</nav>
 {% endblock %}
 
 {% block main_service %}
 {% block admin_service %}
-<p>Admin main service content will be displayed here.</p>
 {% endblock %}
 {% endblock %}
-

@@ -1,20 +1,17 @@
+{#  Role D: Ruizhe Zheng 24107708 — stylist shell #}
 {% extends "staff/baseSA.html" %}
 
-<!--  Role D: Ruizhe Zheng 24107708 -->
-<!-- 
-员工端页面 
-发型师查看每日日程（顾客、服务、状态）；
-记录到店；
-标记已完成或未到 
--->
-
 {% block nav %}
-<p>Navigation:</p>
-<a href="{{ url_for('staff.stylist_day') }}" class="font_link"> Daily Schedule </a>
+<nav class="subnav" aria-label="Stylist sections">
+    <a href="{{ url_for('staff.stylist_day') }}" {% if request.endpoint == 'staff.stylist_day' %}aria-current="page"{% endif %}>Daily schedule</a>
+</nav>
 {% endblock %}
 
 {% block main_service %}
 {% block stylist_service %}
-<p>Stylist main service content will be displayed here.</p>
 {% endblock %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/stylistbtn.js') }}" defer></script>
 {% endblock %}

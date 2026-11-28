@@ -1,48 +1,46 @@
+{#  Role D: Ruizhe Zheng 24107708 — add / edit a service #}
 {% extends "admin/baseAdmin.html" %}
 
-<!--  Role D: Ruizhe Zheng 24107708 -->
-<!-- 管理：编辑（修改，添加）服务页面 -->
-
 {% block admin_service %}
-<div class="admin_service">
-    <div class="admin_service_head">
-        <p class="font_subtopic">{{op}} a service:</p>
+<div class="admin-block">
+    <div class="admin-block__head">
+        <h2>{{ "Edit" if op == "edit" else "New" }} service</h2>
+        <a class="btn btn--sm btn--ghost" href="{{ url_for('admin.services') }}">Back to services</a>
     </div>
-    <div class="font_text" id="service_from">
-        <form action="{{ url_for('admin.submitService', op=op, id=form.id.data) }}" method="POST">
+
+    <div class="card card--pad">
+        <form method="post" action="{{ url_for('admin.submitService', op=op, id=form.id.data) }}" novalidate>
             {{ form.hidden_tag() }}
 
-            <p><label for="id">id:</label><input type="text" value="{{ form.id.data or '' }}" readonly> </p>
+            <div class="field">
+                <label for="service-id">Reference</label>
+                <input class="input" id="service-id" type="text" value="{{ form.id.data or '' }}" readonly>
+            </div>
 
-            <p>
-                {{ form.name.label }} {{ form.name() }}
-                {% for e in form.name.errors %}<span class="error">{{ e }}</span>{% endfor %}
-            </p>
+            {% set fields = [
+                ("name", "Name", form.name),
+                ("description", "Description", form.description),
+                ("price_minor", "Price in cents", form.price_minor),
+                ("duration_minutes", "Duration (minutes)", form.duration_minutes),
+                ("required_workstation_type", "Needs", form.required_workstation_type),
+            ] %}
+            {% for key, label, field in fields %}
+            <div class="field">
+                <label for="{{ field.id }}">{{ label }}</label>
+                {{ field(class_="input") }}
+                {% if field.errors %}
+                <ul class="field-error">
+                    {% for error in field.errors %}<li>{{ error }}</li>{% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+            {% endfor %}
 
-            <p>
-                {{ form.description.label }} {{ form.description() }}
-                {% for e in form.description.errors %}<span class="error">{{ e }}</span>{% endfor %}
-            </p>
-
-            <p>
-                {{ form.price_minor.label }} {{ form.price_minor() }}
-                {% for e in form.price_minor.errors %}<span class="error">{{ e }}</span>{% endfor %}
-            </p>
-
-            <p>
-                {{ form.duration_minutes.label }} {{ form.duration_minutes() }}
-                {% for e in form.duration_minutes.errors %}<span class="error">{{ e }}</span>{% endfor %}
-            </p>
-
-            <p>
-                {{ form.required_workstation_type.label }} {{ form.required_workstation_type() }}
-            </p>
-
-            {{ form.submit() }}
-            <button type="reset">reset</button>
-            <a href="{{ url_for('admin.services') }}" class="btn"> back </a>
+            <div class="form-actions">
+                <button type="submit" class="btn btn--primary">Save</button>
+                <button type="reset" class="btn btn--ghost">Reset</button>
+            </div>
         </form>
     </div>
 </div>
-
 {% endblock %}

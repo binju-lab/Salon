@@ -1,37 +1,53 @@
+﻿{#  Role D: Ruizhe Zheng 24107708 — services list #}
 {% extends "admin/baseAdmin.html" %}
 
-<!--  Role D: Ruizhe Zheng 24107708 -->
-<!-- 管理：服务页面 -->
-
 {% block admin_service %}
-<div class="admin_service">
-    <div class="admin_service_head">
-        <p class="font_subtopic">Current Services:</p>
-        <a href="{{ url_for('admin.addService') }}" class="btn"> add a service </a>
+<div class="admin-block">
+    <div class="admin-block__head">
+        <h2>Services</h2>
+        <a class="btn btn--sm" href="{{ url_for('admin.addService') }}">Add a service</a>
     </div>
-    <div id="service_list">
-        {% if services %}
-        {% for service in services %}
-        <div class="service-card" data-id="{{ service.id }}">
-            <p class="font_text">service: {{ service.name }}</p>
-            <p class="font_text">id: {{ service.id }}</p>
-            <p class="font_text">description: {{ service.description }}</p>
-            <p class="font_text">price: {{ service.price_minor }}</p>
-            <p class="font_text">duration: {{ service.duration_minutes }} minutes</p>
-            <p class="font_text">required workstation type: {{ service.required_workstation_type }}</p>
-            <p class="font_text" id="active_{{ service.id }}">status:
-                {% if service.is_active %}active{% else %}inactive{% endif %}</p>
-            <div class="buttons">
-                <a href="{{ url_for('admin.editService',id=service.id) }}" class="btn"> edit </a>
-                <button id="toggleService"> toggle </button>
-            </div>
 
-        </div>
-        {% endfor %}
-        {% else %}
-        <p>No service available</p>
-        {% endif %}
+    <div class="table-wrap">
+        <table class="grid">
+            <thead>
+                <tr>
+                    <th scope="col">Service</th>
+                    <th scope="col">Price</th>
+                    <th scope="col">Duration</th>
+                    <th scope="col">Needs</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for service in services %}
+                <tr data-id="{{ service.id }}">
+                    <td>{{ service.name }}</td>
+                    <td><span class="price">{{ '%.2f' % (service.price_minor / 100) }}</span></td>
+                    <td>{{ service.duration_minutes }} min</td>
+                    <td>{{ service.required_workstation_type }}</td>
+                    <td>
+                        {% if service.is_active %}
+                        <span class="badge badge--confirmed">Active</span>
+                        {% else %}
+                        <span class="badge badge--past">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td class="is-actions">
+                        <div class="actions">
+                            <a class="btn btn--sm" href="{{ url_for('admin.editService', id=service.id) }}">Edit</a>
+                            <button type="button" class="btn btn--sm btn--ghost">Toggle</button>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6">No services yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
 </div>
-
 {% endblock %}

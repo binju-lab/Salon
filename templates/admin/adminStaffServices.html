@@ -1,37 +1,36 @@
+﻿{#  Role D: Ruizhe Zheng 24107708 — staff / service links #}
 {% extends "admin/baseAdmin.html" %}
 
-<!--  Role D: Ruizhe Zheng 24107708 -->
-<!-- 管理：员工-服务页面 -->
-
 {% block admin_service %}
-<div class="admin_service">
-    <div class="admin_service_head">
-        <p class="font_subtopic">Current Staff-Services:</p>
-        <button> add a staff-service </button>
+<div class="admin-block">
+    <div class="admin-block__head">
+        <h2>Staff services</h2>
+        <button type="button" class="btn btn--sm">Add a staff service</button>
     </div>
-    <div id="staff_service_table">
-        <table>
+
+    <div class="table-wrap">
+        <table class="grid">
             <thead>
                 <tr>
-                    <th class="font_text">stylist id</th>
-                    <th class="font_text">stylist name</th>
-                    <th class="font_text">service id</th>
-                    <th class="font_text">service name</th>
-                    <th class="font_text">operation</th>
+                    <th scope="col">Stylist</th>
+                    <th scope="col">Can perform</th>
+                    <th scope="col">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for item in staff_services %}
                 <tr data-id="{{ item.stylist_id }}-{{ item.service_id }}">
-                    <td class="font_text">{{ item.stylist_id }}</td>
-                    <td class="font_text">{{ item.stylist.name }}</td>
-                    <td class="font_text">{{ item.service_id }}</td>
-                    <td class="font_text">{{ item.service.name }}</td>
-                    <td class="font_text"><button> delete </button></td>
+                    <td>#{{ item.stylist_id }} {{ item.stylist.name }}</td>
+                    <td>#{{ item.service_id }} {{ item.service.name }}</td>
+                    <td class="is-actions">
+                        <div class="actions">
+                            <button type="button" class="btn btn--sm btn--ghost">Remove</button>
+                        </div>
+                    </td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td class="font_text" colspan="4">No staff service record</td>
+                    <td colspan="3">No staff service yet.</td>
                 </tr>
                 {% endfor %}
             </tbody>
