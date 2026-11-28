@@ -5,6 +5,7 @@ from datetime import datetime, date, time, timedelta
 
 from sqlalchemy import select
 
+from auth import roles_required
 from models import Appointment,User
 
 from tests.test_staff import TEST_DATA
@@ -47,6 +48,7 @@ appointments=getAppointments()
 
 # 登录到员工页面，主页 http://127.0.0.1:5000/staff/schedule
 @staff.get('/schedule')
+@roles_required("stylist")
 def stylist_day():
     # user: 当前登录用户
     # scheduleDay: 包含指定用户当日预约的列表
@@ -57,6 +59,7 @@ def stylist_day():
     )
 
 @staff.post("/stylist/appointments/<id>/complete")
+@roles_required("stylist")
 def complete_appointment(id):
     # appt = Appointment.query.get(int(id))
     appt = findAppointmentById(appointments,int(id))
@@ -71,6 +74,7 @@ def complete_appointment(id):
     "state": appt.state})
 
 @staff.post("/stylist/appointments/<id>/cancel")
+@roles_required("stylist")
 def cancel_appointment(id):
     # appt = Appointment.query.get(int(id))
     appt = findAppointmentById(appointments,int(id))
@@ -85,6 +89,7 @@ def cancel_appointment(id):
     "state": appt.state})
 
 @staff.post("/stylist/appointments/<id>/noshow")
+@roles_required("stylist")
 def noshow_appointment(id):
     # appt = Appointment.query.get(int(id))
     appt = findAppointmentById(appointments,int(id))

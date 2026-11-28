@@ -3,6 +3,7 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_wtf import FlaskForm
 from wtforms import HiddenField, IntegerField, SelectField, StringField, SubmitField
 from wtforms.validators import DataRequired, NumberRange
+from auth import roles_required
 from models import Service
 from tests.test_staff import TEST_DATA
 
@@ -36,26 +37,33 @@ servicelist = getServices()
 
 #上方nav导航栏跳转6个页面：
 @admin.get('/services')
+@roles_required("admin")
 def services():
     return render_template('admin/adminServices.html',user=user,services=servicelist)
 @admin.get('/staff-services')
+@roles_required("admin")
 def staff_services():
     return render_template('admin/adminStaffServices.html',user=user,staff_services=getStaffServices())
 @admin.get('/workstations')
+@roles_required("admin")
 def workstations():
     return render_template('admin/adminWorkstations.html',user=user,workstations=getWorkstations())
 @admin.get('/shifts')
+@roles_required("admin")
 def shifts():
     return render_template('admin/adminShifts.html',user=user,working_shifts=getShifts())
 @admin.get('/unavailability')
+@roles_required("admin")
 def unavailability():
     return render_template('admin/adminUnavailability.html',user=user,unavailabilities=getUnavailabilities())
 @admin.get('/overview')
+@roles_required("admin")
 def overview():
     return render_template('admin/adminOverview.html',user=user,appointments=getOverview())
 
 
 @admin.get('/services/new')
+@roles_required("admin")
 def addService():
     newid = len(servicelist)+1
     form = ServiceForm(obj=None)
@@ -63,6 +71,7 @@ def addService():
     return render_template('admin/editService.html',user=user,form=form,op="add")
 
 @admin.get('/services/<id>/edit')
+@roles_required("admin")
 def editService(id):
     service = findServiceById(servicelist,int(id))
     form = ServiceForm(obj=service)
@@ -70,6 +79,7 @@ def editService(id):
     return render_template('admin/editService.html',user=user,form=form,op="edit")
 
 @admin.post('/services/<id>/<op>')
+@roles_required("admin")
 def submitService(id,op):
     print("service operation: "+op)
     form = ServiceForm()
