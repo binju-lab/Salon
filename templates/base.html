@@ -61,7 +61,7 @@
     <footer class="site-footer">
         <div class="site-footer__inner">
             <span>&copy; Hair Salon</span>
-            <span>Open Monday to Saturday, 09:00 – 17:00</span>
+            <span>Open {% for label, value in opening_hours() %}{{ label }}, {{ value }}{% if not loop.last %} · {% endif %}{% endfor %}</span>
         </div>
     </footer>
     {% block scripts %}{% endblock %}

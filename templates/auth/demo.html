@@ -1,8 +1,8 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block title %}Hair Salon · Book an appointment{% endblock %}
 {% block content %}
 
-{# Opening hours are display copy. Change them here if the salon schedule changes. #}
+{# Opening hours come from the staff shifts, so the roster is the only place to edit them. #}
 <section class="feature">
     <div class="hero-main">
         <h1>Book a haircut instantly !</h1>
@@ -39,8 +39,9 @@
         <div class="hours-card">
             <h2>Opening hours</h2>
             <dl class="hours-list">
-                <div class="hours-row"><dt>Monday – Saturday</dt><dd>09:00 – 17:00</dd></div>
-                <div class="hours-row"><dt>Sunday</dt><dd>Closed</dd></div>
+                {% for label, value in opening_hours() %}
+                <div class="hours-row"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+                {% endfor %}
             </dl>
         </div>
     </div>

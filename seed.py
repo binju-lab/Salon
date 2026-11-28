@@ -78,6 +78,7 @@ def _soon_appointment_start(now):
     """Pick a 15-minute-aligned future start within the 2-hour cancel window."""
     next_grid = _next_grid_after(now)
     candidate = next_grid + timedelta(minutes=45)
+
     latest_today_start = datetime.combine(now.date(), time(23, 15))
     if candidate <= latest_today_start:
         return candidate
@@ -164,24 +165,25 @@ def add_demo_data(password, work_date, now=None):
         today_shift_end = time(23, 45)
         next_day_shift_start = min(time(9), soon_start.time())
 
+    # One roster feeds both bookings and the opening hours on the homepage, so
+    # the demo week is filled in rather than left with two lonely days.
+    windows = {
+        today: (today_shift_start, today_shift_end),
+        work_date: (next_day_shift_start, time(17)),
+    }
+    for offset in range(1, 8):
+        day = today + timedelta(days=offset)
+        windows.setdefault(day, (time(9), time(17)))
+
     for stylist in (stylist1, stylist2):
         records = [
             StaffService(stylist=stylist, service=haircut),
             StaffService(stylist=stylist, service=colouring),
-            WorkingShift(
-                stylist=stylist,
-                work_date=today,
-                start_time=today_shift_start,
-                end_time=today_shift_end,
-            ),
         ]
-        if work_date != today:
-            records.append(WorkingShift(
-                stylist=stylist,
-                work_date=work_date,
-                start_time=next_day_shift_start,
-                end_time=time(17),
-            ))
+        records.extend(
+            WorkingShift(stylist=stylist, work_date=day, start_time=start, end_time=end)
+            for day, (start, end) in sorted(windows.items())
+        )
         db.session.add_all(records)
 
     db.session.add_all([
