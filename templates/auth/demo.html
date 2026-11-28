@@ -40,12 +40,18 @@
             <h2>Opening hours</h2>
             <dl class="hours-list">
                 {% set hours = opening_hours() %}
-                {% for label, value in hours %}
-                <div class="hours-row"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+                <dt>{{ hours[0][0] }}</dt>
+                <dd>{{ hours[0][1] }}</dd>
+                {% for label, value in hours[1:] %}
+                <span class="hours-rule" aria-hidden="true"></span>
+                <dt>{{ label }}</dt>
+                <dd>{{ value }}</dd>
                 {% endfor %}
                 {% if hours | length < 2 %}
                 {# Keep the card the same weight when no day is closed. #}
-                <div class="hours-row hours-row--filler"><dt>Closed</dt><dd class="hours-dash" aria-hidden="true"></dd></div>
+                <span class="hours-rule" aria-hidden="true"></span>
+                <dt class="hours-filler">Closed</dt>
+                <dd class="hours-dash" aria-hidden="true"></dd>
                 {% endif %}
             </dl>
         </div>
