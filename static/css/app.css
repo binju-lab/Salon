@@ -1319,7 +1319,7 @@ textarea:focus-visible,
 }
 
 .hours-card {
-    padding: 2rem 2.2rem 3.4rem;
+    padding: 2rem 2.2rem 2.6rem;
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -1327,7 +1327,7 @@ textarea:focus-visible,
 }
 
 .hours-card h2 {
-    margin: 0 0 1.1rem;
+    margin: 0 0 1.9rem;
     font: 600 1.4rem/1.3 var(--sans);
 }
 
@@ -1349,6 +1349,21 @@ textarea:focus-visible,
 .hours-row:last-child {
     padding-bottom: 0;
     border-bottom: 0;
+}
+
+/* When no day is closed the card keeps a second line, centred and quiet. */
+.hours-row--filler {
+    justify-content: center;
+    gap: 1.4rem;
+    color: var(--ink-soft);
+}
+
+.hours-row--filler .hours-dash {
+    width: 5rem;
+    height: 1px;
+    align-self: center;
+    background: currentColor;
+    opacity: .5;
 }
 
 .hours-row dt {

@@ -45,7 +45,7 @@
                 {% endfor %}
                 {% if hours | length < 2 %}
                 {# Keep the card the same weight when no day is closed. #}
-                <div class="hours-row"><dt>Closed</dt><dd>&mdash;</dd></div>
+                <div class="hours-row hours-row--filler"><dt>Closed</dt><dd class="hours-dash" aria-hidden="true"></dd></div>
                 {% endif %}
             </dl>
         </div>
