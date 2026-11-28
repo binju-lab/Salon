@@ -3,18 +3,16 @@
 {% block main_class %}container--tight{% endblock %}
 
 {% block customer_content %}
+<a class="back-link back-link--accent back-link--chip" href="{{ url_for('index') }}">&larr; Back to homepage</a>
+
 <div class="page-head">
-    <a class="back-link back-link--accent" href="{{ url_for('index') }}">&larr; Back to homepage</a>
     <h1>Services</h1>
     <p class="lede lede--services">Pick a treatment to see <span class="hl">how long</span> it takes, what it <span class="hl">costs</span> and which <span class="hl">stylists</span> can perform it.</p>
 </div>
 
 {% if services %}
 {# One photo per service. Add a service by adding its <name>.jpg and a line here. #}
-{% set photo_for = {
-    'haircut': 'img/service-haircut.jpg',
-    'colouring': 'img/service-colouring.jpg'
-} %}
+{% set photo_for = service_photos %}
 <div class="services-layout" data-service-count="{{ services|length }}">
     {% for service in services %}
     <article class="service-card" data-service-id="{{ service.id }}">

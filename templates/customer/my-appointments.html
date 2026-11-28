@@ -4,7 +4,7 @@
 {% block customer_content %}
 <div class="page-head">
     <h1>My appointments</h1>
-    <p class="lede">Newest first. You can move an appointment any time before it starts, and cancel it up to two hours ahead.</p>
+    <p class="lede lede--wide">Newest first. You can move an appointment <span class="hl">any time</span> before it starts, and cancel it up to <span class="hl">two hours</span> ahead.</p>
 </div>
 
 {% if booked %}
@@ -22,7 +22,7 @@
     <table class="grid" data-appointment-count="{{ appointments|length }}">
         <thead>
             <tr>
-                <th scope="col">When</th>
+                <th scope="col">Time</th>
                 <th scope="col">Service</th>
                 <th scope="col">Stylist</th>
                 <th scope="col">Chair</th>
@@ -41,7 +41,7 @@
                 data-status="{{ appointment.status }}"
                 data-can-cancel="{{ 'true' if appointment.can_cancel else 'false' }}"
                 data-can-reschedule="{{ 'true' if appointment.can_reschedule else 'false' }}">
-                <td data-label="When">
+                <td data-label="Time">
                     <span class="cell-stack">
                         <time class="when" datetime="{{ appointment.starts_at }}">{{ appointment.date_label }}</time>
                         <small>{{ appointment.time_label }}</small>
@@ -52,7 +52,11 @@
                 <td data-label="Chair">{{ appointment.workstation_label }}</td>
                 <td data-label="Price"><span class="price">{{ appointment.price }}</span></td>
                 <td data-label="Status">
+                    {% if appointment.is_past %}
+                    <span class="badge badge--past">Finished</span>
+                    {% else %}
                     <span class="badge badge--{{ appointment.status }}">{{ appointment.status|replace('_', ' ')|capitalize }}</span>
+                    {% endif %}
                 </td>
                 <td data-label="Actions" class="is-actions">
                     <div class="actions">
@@ -60,13 +64,19 @@
                         <a class="btn btn--sm" href="{{ url_for('customer.reschedule_form', appointment_id=appointment.id) }}">Change time</a>
                         {% endif %}
                         {% if appointment.can_cancel %}
-                        <form method="post" action="{{ url_for('customer.cancel_appointment', appointment_id=appointment.id) }}">
+                        <form method="post" action="{{ url_for('customer.cancel_appointment', appointment_id=appointment.id) }}"
+                              data-confirm-form
+                              data-summary="{{ appointment.service_name }} with {{ appointment.stylist_name }}, {{ appointment.date_label }} at {{ appointment.time_label }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn--sm btn--danger">Cancel</button>
+                            <button type="submit" class="btn btn--sm btn--danger" data-confirm-open>Cancel</button>
                         </form>
                         {% endif %}
                         {% if not appointment.can_cancel and not appointment.can_reschedule %}
-                        <span class="muted">Nothing to do</span>
+                        <span class="muted">
+                            {% if appointment.is_past %}&mdash;
+                            {% elif appointment.is_started %}In progress
+                            {% else %}Less than two hours away{% endif %}
+                        </span>
                         {% endif %}
                     </div>
                 </td>
@@ -75,10 +85,26 @@
         </tbody>
     </table>
 </div>
+
+<div class="modal" data-confirm-dialog hidden>
+    <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="cancel-heading">
+        <h2 id="cancel-heading"><span class="hl">Cancel</span> this booking ?</h2>
+        <p class="modal__summary" data-confirm-summary></p>
+        <p class="modal__note">Cancelling <span class="hl">cannot be undone</span>. The fee is refunded in full. To keep this appointment you would have to <span class="hl">book it again</span>, and the time may be <span class="hl">taken by someone else</span> in the meantime.</p>
+        <div class="modal__actions">
+            <button type="button" class="btn btn--ghost" data-confirm-back>Keep it</button>
+            <button type="button" class="btn btn--danger" data-confirm-submit>Yes, cancel</button>
+        </div>
+    </div>
+</div>
 {% else %}
 <div class="empty">
     You have no appointments yet.<br>
     <a href="{{ url_for('customer.service_list') }}">Browse the services</a> to book your first one.
 </div>
 {% endif %}
+{% endblock %}
+
+{% block customer_scripts %}
+<script src="{{ url_for('static', filename='js/confirm-dialog.js') }}" defer></script>
 {% endblock %}

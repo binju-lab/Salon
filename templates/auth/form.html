@@ -4,7 +4,7 @@
 {% block content %}
 <div class="auth-shell">
     <div class="auth-card">
-        <p class="eyebrow">{{ 'Welcome back' if is_login else 'New customer' }}</p>
+        <p class="eyebrow">{% if is_login %}Welcome back{% elif 'stylist' in title %}Staff account{% else %}New customer{% endif %}</p>
         <h1>{{ title }}</h1>
         <p class="muted">
             {% if is_login %}
@@ -20,7 +20,12 @@
                 <div class="field">
                     {{ field.label }}
                     {% if field.name == 'password' %}
-                        {{ field(autocomplete='current-password' if is_login else 'new-password') }}
+                        <div class="password-wrap">
+                            {{ field(autocomplete='current-password' if is_login else 'new-password') }}
+                            <button type="button" class="password-toggle"
+                                    data-show="Show" data-hide="Hide"
+                                    aria-label="Show password">Show</button>
+                        </div>
                     {% elif field.name == 'email' %}
                         {{ field(autocomplete='email') }}
                     {% else %}
@@ -47,4 +52,5 @@
         </p>
     </div>
 </div>
+<script src="{{ url_for('static', filename='js/password.js') }}" defer></script>
 {% endblock %}

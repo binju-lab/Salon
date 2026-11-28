@@ -27,6 +27,18 @@ customer = Blueprint("customer", __name__)
 
 _HIGHLIGHT = re.compile(r"\*\*(.+?)\*\*")
 
+# One place maps a service name to its photo, so the list and the detail page
+# can never drift apart.
+SERVICE_PHOTOS = {
+    "haircut": "img/service-haircut.jpg",
+    "colouring": "img/service-colouring.jpg",
+}
+
+
+def service_photo(name):
+    """Static photo for a service, or None when none is configured."""
+    return SERVICE_PHOTOS.get(str(name or "").strip().lower())
+
 
 @customer.app_template_filter("highlight")
 def highlight(text):
@@ -137,6 +149,7 @@ def service_list():
     return render_template(
         "customer/services.html",
         services=[_service_payload(service) for service in services],
+        service_photos=SERVICE_PHOTOS,
     )
 
 
@@ -151,6 +164,7 @@ def service_detail(service_id):
         "customer/service_detail.html",
         service=_service_payload(service),
         stylists=_qualified_stylists(service.id),
+        photo=service_photo(service.name),
     )
 
 
@@ -232,7 +246,15 @@ def _appointments_payload():
         .order_by(Appointment.starts_at.desc())
         .all()
     )
-    return [_appointment_payload(row, now) for row in rows]
+    # Page-only extras: the table needs to tell a finished booking from one that
+    # simply cannot be changed any more. JSON responses keep the 5.2 field set.
+    payload = []
+    for row in rows:
+        item = _appointment_payload(row, now)
+        item["is_started"] = now >= row.starts_at
+        item["is_past"] = now >= row.ends_at
+        payload.append(item)
+    return payload
 
 
 def _render_appointments(error=None, status=200, booked=None):

@@ -34,6 +34,7 @@
         listEl.textContent = "";
         startInput.value = "";
         submitButton.disabled = true;
+        submitButton.hidden = true;
     }
 
     function selectSlot(button) {
@@ -109,7 +110,9 @@
                 renderSlots(slots);
 
                 if (slots.length > 0) {
-                    setStatus(slots.length === 1 ? "1 time available." : slots.length + " times available.");
+                    // The buttons speak for themselves; no running count.
+                    setStatus("");
+                    submitButton.hidden = false;
                     return;
                 }
 

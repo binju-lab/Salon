@@ -1,36 +1,41 @@
 {% extends "customer/layout.html" %}
 {% block title %}{{ service.name }} · Hair Salon{% endblock %}
+{% block main_class %}container--tight{% endblock %}
 
 {% block customer_content %}
-<a class="back-link back-link--accent" href="{{ url_for('customer.service_list') }}">&larr; All services</a>
+<a class="back-link back-link--accent back-link--chip" href="{{ url_for('customer.service_list') }}">&larr; All services</a>
 
 <div class="page-head">
     <h1 class="service-name">{{ service.name }}</h1>
-    <p class="lede">{{ service.description|highlight }}</p>
+    <p class="lede lede--wide">{{ service.description|highlight }}</p>
 </div>
 
-<div class="split">
-    <div class="card card--pad">
-        <dl class="facts">
-            <dt>Duration</dt>
-            <dd data-duration="{{ service.duration_minutes }}">{{ service.duration_minutes }} minutes</dd>
+<div class="detail-top">
+    {% if photo %}
+    <figure class="detail-photo">
+        <img src="{{ url_for('static', filename=photo) }}"
+             alt="{{ service.name }} at Hair Salon" width="900" height="600">
+    </figure>
+    {% endif %}
 
-            <dt>Price</dt>
-            <dd><span class="price price--lg" data-price="{{ service.price }}">{{ service.price }}</span></dd>
+    <div class="detail-side">
+        <h2>Information</h2>
+        <div class="card card--pad detail-facts">
+            <dl class="facts">
+                <dt>Duration</dt>
+                <dd data-duration="{{ service.duration_minutes }}">At least {{ service.duration_minutes }} minutes</dd>
 
-            <dt>Needs</dt>
-            <dd data-workstation-type="{{ service.required_workstation_type }}">
-                {{ 'A colouring station' if service.required_workstation_type == 'colour' else 'A standard chair' }}</dd>
-        </dl>
-    </div>
+                <dt>Price</dt>
+                <dd><span class="price price--lg" data-price="{{ service.price }}">{{ service.price }}</span></dd>
+            </dl>
+        </div>
 
-    <div>
         <h2>Choose a stylist</h2>
         {% if stylists %}
         <ul class="stylist-list" data-stylist-count="{{ stylists|length }}">
             {% for stylist in stylists %}
-            <li class="stylist-chip" data-stylist-id="{{ stylist.id }}">
-                <span>{{ stylist.name }}</span>
+            <li class="stylist-card" data-stylist-id="{{ stylist.id }}">
+                <span class="stylist-card__name">{{ stylist.name }}</span>
                 <a class="btn btn--primary btn--sm"
                    href="{{ url_for('customer.book', service_id=service.id, stylist_id=stylist.id) }}">Choose a time</a>
             </li>

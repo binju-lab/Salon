@@ -10,7 +10,7 @@
     --surface-sunken: #faf8f5;
     --ink: #1c1917;
     --ink-soft: #44403c;
-    --muted: #78716c;
+    --muted: #44403c;   /* #44403c was too light and is no longer used */
     --line: #e7e1d8;
     --line-strong: #d6cec2;
 
@@ -88,7 +88,9 @@ body {
 .site-header__inner {
     display: flex;
     align-items: center;
-    gap: 1.75rem;
+    /* Matches the visual gap the nav links get from their own padding, so the
+       brand, Services and My appointments sit evenly apart. */
+    gap: .75rem;
     min-height: 64px;
 }
 
@@ -159,6 +161,11 @@ body {
     line-height: 1.25;
 }
 
+/* Sign in and Sign out sit next to the brand, so they use the same near-black. */
+.site-header .btn--ghost {
+    color: var(--ink);
+}
+
 .site-user {
     display: flex;
     align-items: center;
@@ -191,7 +198,7 @@ body {
 
 /* Pages that start with a back link sit closer to the header bar. */
 .container--tight {
-    padding-top: 1.1rem;
+    padding-top: 1.7rem;
 }
 
 /* Sign in / create account: one centred card in the available height. */
@@ -328,18 +335,22 @@ table.grid {
 .grid th,
 .grid td {
     padding: .9rem 1.1rem;
-    text-align: left;
+    text-align: center;
     vertical-align: middle;
     border-bottom: 1px solid var(--line);
 }
 
+/* The appointment table follows the Information card: no tinted band, and the
+   column names read like the facts labels there. */
 .grid thead th {
-    background: var(--surface-sunken);
-    color: var(--muted);
-    font-size: .74rem;
-    font-weight: 700;
-    letter-spacing: .08em;
-    text-transform: uppercase;
+    background: transparent;
+    color: var(--ink);
+    font-size: 1.15rem;
+    font-weight: 900;
+    font-style: normal;
+    letter-spacing: .02em;
+    -webkit-text-stroke: .35px currentColor;
+    text-transform: none;
     white-space: nowrap;
 }
 
@@ -352,7 +363,7 @@ table.grid {
 }
 
 .grid td.is-actions {
-    text-align: right;
+    text-align: center;
     white-space: nowrap;
 }
 
@@ -512,6 +523,11 @@ table.grid {
 .badge--no_show {
     background: var(--warn-soft);
     color: var(--warn);
+}
+
+.badge--past {
+    background: var(--surface-sunken);
+    color: var(--ink-soft);
 }
 
 .badge--cancelled {
@@ -803,9 +819,265 @@ form.stack .field:last-of-type {
 /* Two-column work area: a narrow summary card plus a wider form or list. */
 .split {
     display: grid;
-    gap: 1.5rem;
-    grid-template-columns: minmax(17rem, 23rem) minmax(21rem, 1fr);
+    gap: 2rem;
+    grid-template-columns: minmax(19rem, 25rem) minmax(20rem, 1fr);
     align-items: start;
+}
+
+/* Booking pages stack the summary table over the form. */
+.booking-stack {
+    display: grid;
+    gap: 1.6rem;
+}
+
+/* One-row summary: same table as My appointments, so the two pages match. */
+.summary-table tbody td {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+}
+
+/* Booking form: section labels read as headings, the date sits on their row,
+   and the submit button closes the card at the bottom right. */
+.booking-stack .field > label,
+.booking-stack .field > .label {
+    font-size: 1.3rem;
+    color: var(--accent);
+}
+
+.booking-stack .field--inline {
+    display: flex;
+    align-items: center;
+    gap: 1.4rem;
+    margin-bottom: 1rem;
+}
+
+.booking-stack form .field:last-of-type {
+    margin-bottom: .6rem;
+}
+
+.booking-stack .field--inline > label {
+    margin: 0;
+    white-space: nowrap;
+}
+
+.booking-stack .input,
+.booking-stack input[type="date"],
+.booking-stack .slot,
+.booking-stack .btn {
+    font-size: 1.35rem;
+}
+
+.booking-stack .field--inline input[type="date"] {
+    width: 13rem;
+}
+/* The native calendar cannot be styled, so it is hidden once the custom one is
+   ready. Without JS the plain input is still there and still works. */
+.datepicker {
+    position: relative;
+    display: inline-block;
+}
+
+.datepicker__native {
+    width: 13rem;
+}
+
+.datepicker__trigger {
+    display: none;
+    align-items: center;
+    gap: 1rem;
+    padding: .55rem 1.05rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: var(--shadow-sm);
+    /* Same spec as the table headers, in the accent colour. */
+    color: var(--accent);
+    font-family: inherit;
+    font-size: 1.15rem;
+    font-style: normal;
+    font-weight: 900;
+    -webkit-text-stroke: .35px currentColor;
+    cursor: pointer;
+}
+
+h1 .hl,
+h2 .hl {
+    font-weight: inherit;
+}
+
+.datepicker.is-enhanced .datepicker__native {
+    display: none;
+}
+
+.datepicker.is-enhanced .datepicker__trigger {
+    display: inline-flex;
+}
+
+.datepicker__trigger:hover,
+.datepicker__trigger[aria-expanded="true"] {
+    border-color: var(--accent);
+}
+
+.datepicker__icon {
+    width: 1.2rem;
+    height: 1.2rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+}
+
+.datepicker__panel {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + .5rem);
+    left: 0;
+    width: 20rem;
+    padding: 1.1rem 1.2rem 1.2rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 18px 40px rgba(28, 25, 23, .16);
+}
+
+.datepicker__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: .8rem;
+}
+
+.datepicker__month {
+    color: var(--ink);
+    font-size: 1.15rem;
+    font-style: normal;
+    font-weight: 800;
+}
+
+.datepicker__nav {
+    display: flex;
+    gap: .3rem;
+}
+
+.datepicker__nav button {
+    width: 2rem;
+    height: 2rem;
+    display: grid;
+    place-items: center;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.datepicker__nav button:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent-soft);
+    color: var(--accent);
+}
+
+.datepicker__weekdays,
+.datepicker__grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: .15rem;
+}
+
+.datepicker__weekdays span {
+    padding: .3rem 0;
+    text-align: center;
+    color: var(--ink-soft);
+    font-size: .82rem;
+    font-style: normal;
+    font-weight: 700;
+}
+
+.datepicker__grid button {
+    padding: .5rem 0;
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 1.02rem;
+    cursor: pointer;
+}
+
+.datepicker__grid button:hover:not(:disabled) {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.datepicker__grid button:disabled {
+    opacity: .3;
+    cursor: default;
+}
+
+.datepicker__grid button[aria-current="date"]:not(.is-selected) {
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.datepicker__grid button.is-selected {
+    background: var(--accent);
+    color: #fff;
+}
+
+.booking-stack .slot-note {
+    font-size: 1.3rem;
+    color: var(--ink);
+    font-weight: 800;
+}
+
+.booking-stack .slot-note:empty {
+    display: none;
+}
+
+/* The hidden attribute has to beat display rules on buttons. */
+[hidden] {
+    display: none !important;
+}
+
+/* No labels are shown on these fields, so no label annotation either. */
+.booking-stack .field::after {
+    display: none;
+}
+
+.booking-stack #booking-submit {
+    display: block;
+    margin-right: auto;
+    border-radius: 999px;
+}
+
+/* Reservation pages run at the size of the service detail card, so the summary
+   takes a wider column and the form beside it gives way. */
+.split .card .facts dt,
+.split .card .facts dd,
+.split .card .facts .price,
+.split .field > label,
+.split .field > .label,
+.split .input,
+.split input[type="date"],
+.split .slot,
+.split .slot-note,
+.split .btn {
+    font-size: 1.35rem;
+}
+
+.split .slot {
+    padding: .5rem 1.15rem;
+}
+
+.split .btn {
+    padding: .7rem 1.8rem;
+    border-radius: 999px;
+}
+
+.split .slot-note {
+    margin-top: 1rem;
 }
 
 .split--even {
@@ -821,7 +1093,7 @@ form.stack .field:last-of-type {
 
 .error-page {
     max-width: 34rem;
-    margin: 2.5rem auto 0;
+    margin: 0 auto;
     padding: 2.4rem 2.2rem;
     background: var(--surface);
     border: 1px solid var(--line);
@@ -952,7 +1224,7 @@ textarea:focus-visible,
 }
 
 .feature + .feature {
-    margin-top: 3.4rem;
+    margin-top: 2.9rem;
 }
 
 .feature__media {
@@ -1096,7 +1368,7 @@ textarea:focus-visible,
 }
 
 .section {
-    margin-top: 3.4rem;
+    margin-top: 2.9rem;
 }
 
 .section__head {
@@ -1222,6 +1494,17 @@ textarea:focus-visible,
 .back-link--accent:hover {
     text-decoration: underline;
 }
+
+/* The back link and the page heading can stand as two separate panels. */
+.back-link--chip {
+    margin: 0 0 .2rem;
+    padding: .5rem 1.1rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    box-shadow: var(--shadow-sm);
+}
+
 
 /* Page intro that stands in for the heading: same size as the Opening hours
    block on the landing page, and allowed to run the full container width. */
@@ -1366,6 +1649,120 @@ label, button, input, select, textarea,
    page: back link, 2.35rem heading, 1.4rem intro, 1.15rem body, red prices.
    ========================================================================== */
 
+/* Service detail: photo and facts share one row, stylists below. */
+.detail-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+    gap: 2.5rem;
+    align-items: stretch;
+    margin-bottom: 3.2rem;
+}
+
+.detail-photo {
+    margin: 0;
+}
+
+.detail-photo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.detail-side {
+    display: flex;
+    flex-direction: column;
+    gap: 1.8rem;
+}
+
+.detail-side h2 {
+    margin: 0;
+    color: var(--accent);
+    font-size: 1.4rem;
+}
+
+.detail-facts .facts {
+    width: 100%;
+    gap: .8rem 1.4rem;
+}
+
+/* The Information card matches the stylist rows: same size, same ink.
+   Only the price keeps its accent colour. */
+.detail-side .detail-facts .facts dt,
+.detail-side .detail-facts .facts dd {
+    font-size: 1.35rem;
+    color: var(--ink);
+}
+
+/* Duration / Price are row labels, so they get the same weight as table heads. */
+.detail-side .detail-facts .facts dt {
+    font-weight: 900;
+    font-style: normal;
+    -webkit-text-stroke: .35px currentColor;
+}
+
+.detail-side .detail-facts .facts .price {
+    font-size: 1.35rem;
+}
+
+/* Stylist picker on the service detail page. */
+.stylist-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: .9rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.stylist-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.2rem;
+    padding: 1rem 1.3rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow .15s ease, border-color .15s ease;
+}
+
+.stylist-card:hover {
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow);
+}
+
+.stylist-card__name {
+    font-size: 1.35rem;
+    color: var(--ink);
+}
+
+.stylist-card .btn {
+    padding: .45rem 1rem;
+    font-size: 1.05rem;
+}
+
+/* My appointments: taller rows, calmer grid. */
+.grid td {
+    padding: 1.15rem 1.1rem;
+}
+
+.grid tbody tr {
+    transition: background .12s ease;
+}
+
+.grid tbody tr:hover {
+    background: #fbf8f3;
+}
+
+.grid .badge {
+    padding: .28rem .8rem;
+    font-size: 1rem;
+}
+
 /* Sub-page intro paragraph */
 .page-head .lede {
     max-width: 68ch;
@@ -1378,18 +1775,25 @@ label, button, input, select, textarea,
     max-width: none;
 }
 
+/* Long service copy uses the full column instead of a narrow measure. */
+.page-head .lede--wide {
+    max-width: none;
+}
+
 /* Services page: share the leftover height across the gaps instead of leaving
    it all under the second row. */
+/* Heading block sits centred between the back link and the content below. */
 .container--tight .page-head {
-    margin-bottom: 3rem;
+    margin-top: 1.15rem;
+    margin-bottom: 1.8rem;
 }
 
 .container--tight {
-    padding-bottom: 3.2rem;
+    padding-bottom: 2.4rem;
 }
 
 .container--tight .services-layout {
-    row-gap: 3.4rem;
+    row-gap: 2.2rem;
 }
 
 /* Service name on the detail page matches the gold card titles */
@@ -1400,6 +1804,9 @@ label, button, input, select, textarea,
 /* Summary cards: definition lists */
 .card .facts dt {
     font-size: 1.05rem;
+    font-weight: 900;
+    font-style: normal;
+    -webkit-text-stroke: .35px currentColor;
 }
 
 .card .facts dd {
@@ -1429,6 +1836,48 @@ select,
 textarea {
     padding: .65rem .8rem;
     font-size: 1.05rem;
+}
+
+/* Our own reveal control: identical in every browser, and the caret can never
+   drift under it because the field itself is narrow enough to leave room. */
+input[type="password"] {
+    padding-right: 3.8rem;
+}
+
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+    display: none;
+}
+
+.password-wrap {
+    position: relative;
+    max-width: 26rem;
+}
+
+.password-toggle {
+    position: absolute;
+    top: 50%;
+    right: .5rem;
+    transform: translateY(-50%);
+    padding: .2rem .5rem;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--accent);
+    font-family: inherit;
+    font-size: .92rem;
+    letter-spacing: 0;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.password-toggle:hover {
+    background: var(--accent-soft);
+}
+
+.password-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
 }
 
 #booking-submit,
@@ -1462,15 +1911,92 @@ form.stack > .btn--primary {
 
 /* Tables */
 .grid th {
-    font-size: .8rem;
+    font-size: 1rem;
 }
 
 .grid td {
+    font-size: 1.15rem;
+    white-space: nowrap;
+}
+
+/* Same red as every other price on the site. */
+.grid .price {
+    color: var(--accent);
+}
+
+/* Destructive actions ask in a dialog, which keeps the table row from growing. */
+.modal {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 1.5rem;
+    background: rgba(28, 25, 23, .45);
+}
+
+.modal__card {
+    width: min(30rem, 100%);
+    padding: 1.9rem 2rem 1.7rem;
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: 0 24px 60px rgba(28, 25, 23, .28);
+}
+
+.modal__card h2 {
+    margin: 0 0 .9rem;
+    font-size: 1.7rem;
+}
+
+.modal__summary {
+    margin: 0 0 .5rem;
+    color: var(--ink);
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+.modal__note {
+    margin: 0 0 1.6rem;
+    color: var(--ink-soft);
     font-size: 1.05rem;
 }
 
+.modal__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .6rem;
+}
+
+/* Inside the dialog the quiet button needs an edge, or it reads as plain text. */
+.modal__actions .btn--ghost {
+    background: var(--surface);
+    border: 1px solid var(--line);
+}
+
+.modal__actions .btn {
+    border-radius: 999px;
+}
+
+/* The confirming action borrows the Confirmed badge colours, without the dot. */
+.btn--ok {
+    color: var(--ok);
+    border-color: var(--ok-soft);
+    background: var(--ok-soft);
+}
+
+.btn--ok:hover {
+    background: #d8efdf;
+    border-color: #bfe3cd;
+    color: var(--ok);
+}
+
+body.modal-open {
+    overflow: hidden;
+}
+
 .grid .btn--sm {
-    padding: .4rem .8rem;
+    padding: .4rem 1rem;
+    border-radius: 999px;
     font-size: 1rem;
 }
 
@@ -1562,6 +2088,8 @@ form.stack > .btn--primary {
 .auth-card .btn::after,
 .auth-alt::after,
 .split > .card:not(form)::after,
+.detail-side h2::after,
+.detail-facts::after,
 .stylist-list::after,
 .field::after,
 .slots::after,
@@ -1618,6 +2146,8 @@ form.stack > .btn--primary {
 .auth-card .btn,
 .auth-alt,
 .split > .card:not(form),
+.detail-side h2,
+.detail-facts,
 .stylist-list,
 .field,
 .slots,
@@ -1643,12 +2173,12 @@ form.stack > .btn--primary {
 
 .brand::after { content: "1.15rem  #1c1917"; left: 0; }
 .site-nav::after { content: "links 1.15rem  #44403c"; left: 0; }
-.site-nav__guest .btn--ghost::after { content: "1.15rem  #44403c"; left: 0; }
+.site-nav__guest .btn--ghost::after { content: "1.15rem  #1c1917"; left: 0; }
 .site-nav__guest .btn--primary::after { content: "1.15rem  #ffffff"; right: 0; }
-.site-user .btn::after { content: "1.15rem  #44403c"; right: 0; }
+.site-user .btn::after { content: "1.15rem  #1c1917"; right: 0; }
 
 .site-user__name::after {
-    content: "name .90rem  #1c1917\A role .82rem  #78716c";
+    content: "name .90rem  #1c1917\A role .82rem  #44403c";
     white-space: pre;
     right: 0;
     top: calc(100% + 28px);
@@ -1719,7 +2249,7 @@ form.stack > .btn--primary {
 .hours-list::after         { content: "1.25rem  #1c1917"; top: .35rem; }
 
 .site-footer__inner::after {
-    content: ".84rem  #78716c";
+    content: ".84rem  #44403c";
     right: 0;
     bottom: calc(100% + 6px);
 }
@@ -1752,10 +2282,23 @@ form.stack > .btn--primary {
 /* ---- service detail / booking pages -------------------------------------- */
 
 .split > .card:not(form)::after {
-    content: "label 1.05rem #78716c · value 1.15rem #1c1917 · price 1.60rem #9a3412";
+    content: "label 1.35rem #44403c · value 1.35rem #1c1917 · price 1.35rem #9a3412";
     left: 0;
     bottom: calc(100% + 6px);
     font-size: .55rem;
+}
+
+.detail-facts::after {
+    content: "label 1.35rem #1c1917 · value 1.35rem #1c1917 · price 1.35rem #9a3412";
+    left: 0;
+    bottom: calc(100% + 6px);
+    font-size: .55rem;
+}
+
+.detail-side h2::after {
+    content: "1.40rem  #9a3412";
+    left: calc(100% + 12px);
+    top: 0;
 }
 
 .stylist-list::after {
@@ -1773,7 +2316,7 @@ form.stack > .btn--primary {
 }
 
 .slot-note::after {
-    content: "1.05rem  #78716c";
+    content: "1.30rem  #1c1917";
     left: calc(100% + 10px);
     top: 0;
 }
@@ -1794,7 +2337,7 @@ form.stack > .btn--primary {
 /* ---- my appointments ------------------------------------------------------ */
 
 .grid thead::after {
-    content: "th .80rem #78716c\A td 1.05rem #1c1917\A badge 1.00rem\A btn 1.00rem";
+    content: "th 1.15rem #1c1917\A td 1.15rem #1c1917\A price 1.15rem #9a3412\A badge 1.00rem\A btn 1.00rem";
     white-space: pre;
     right: .6rem;
     top: .15rem;
@@ -1803,13 +2346,12 @@ form.stack > .btn--primary {
 
 .badge::after {
     content: "1.00rem";
-    left: calc(100% + 8px);
-    top: 50%;
-    transform: translateY(-50%);
+    left: 0;
+    bottom: calc(100% + 3px);
 }
 
 .empty::after {
-    content: "1.10rem  #78716c";
+    content: "1.10rem  #44403c";
     left: 0;
     bottom: calc(100% + 6px);
 }
