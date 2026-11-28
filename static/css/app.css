@@ -1359,7 +1359,7 @@ textarea:focus-visible,
 }
 
 .hours-row--filler .hours-dash {
-    width: 5rem;
+    width: 4rem;
     height: 1px;
     align-self: center;
     background: currentColor;
