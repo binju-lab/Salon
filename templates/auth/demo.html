@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}Hair Salon · Book an appointment{% endblock %}
 {% block content %}
 
@@ -39,9 +39,14 @@
         <div class="hours-card">
             <h2>Opening hours</h2>
             <dl class="hours-list">
-                {% for label, value in opening_hours() %}
+                {% set hours = opening_hours() %}
+                {% for label, value in hours %}
                 <div class="hours-row"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
                 {% endfor %}
+                {% if hours | length < 2 %}
+                {# Keep the card the same weight when no day is closed. #}
+                <div class="hours-row"><dt>Closed</dt><dd>&mdash;</dd></div>
+                {% endif %}
             </dl>
         </div>
     </div>
