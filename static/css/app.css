@@ -1102,13 +1102,6 @@ h2 .hl {
     text-align: center;
 }
 
-.error-page__code {
-    margin: 0 0 .6rem;
-    color: var(--accent);
-    font: 700 .8rem/1 var(--sans);
-    letter-spacing: .14em;
-    text-transform: uppercase;
-}
 
 .error-page h1 {
     margin: 0 0 .8rem;
@@ -1665,7 +1658,6 @@ label, button, input, select, textarea,
 .alert,
 .empty,
 .error-page,
-.error-page__code,
 .back-link,
 .lede,
 .muted {
