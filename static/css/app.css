@@ -14,7 +14,7 @@
     --line: #e7e1d8;
     --line-strong: #d6cec2;
 
-    --accent: #9a3412;
+    --accent: #9a3412;          /* the ordinary red: accents, prices, highlights */
     --accent-hover: #7c2d12;
     --accent-soft: #fbeee7;
 
@@ -1870,12 +1870,9 @@ input[type="password"]::-ms-clear {
     display: none;
 }
 
-/* Plain web red for the words that carry the consequence. */
-.hl-red {
-    color: #dc2626;
-}
 
-/* Sign-in problems sit between the intro and the form, not in a banner. */
+/* Sign-in problems sit between the intro and the form, not in a banner.
+   This is the only place that uses the vivid #dc2626 instead of --accent. */
 .auth-error {
     margin: 1.3rem 0 0;
     color: #dc2626;
