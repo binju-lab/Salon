@@ -1532,7 +1532,7 @@ textarea:focus-visible,
    block on the landing page, and allowed to run the full container width. */
 .lede--services {
     max-width: none;
-    margin-top: .55rem;
+    margin-top: .36rem;
     font-size: 1.4rem;
     line-height: 1.35;
 }
@@ -1884,7 +1884,7 @@ input[type="password"]::-ms-clear {
 
 /* The form keeps its usual top margin; only the error state tightens it. */
 .auth-error + form {
-    margin-top: .55rem;
+    margin-top: .36rem;
 }
 
 .password-wrap {
