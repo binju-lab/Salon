@@ -15,9 +15,13 @@
             {% endif %}
         </p>
 
-        {% for message in get_flashed_messages() %}
-        <p class="auth-error" role="alert">{{ message }}</p>
-        {% endfor %}
+        {# The slot keeps its height whether or not there is a message, so the
+           card never jumps when a sign-in attempt fails. #}
+        <div class="auth-slot">
+            {% for message in get_flashed_messages() %}
+            <p class="auth-error" role="alert">{{ message }}</p>
+            {% endfor %}
+        </div>
 
         <form method="post" novalidate>
             {{ form.hidden_tag() }}
