@@ -5,7 +5,8 @@ at 17:00 while a stylist was booked until 19:00. Now it is a read of the roster:
 every weekday whose shifts exist gets a window, the rest are closed.
 """
 
-from datetime import date, timedelta
+from collections import Counter
+from datetime import date
 
 from models import WorkingShift, db
 
@@ -14,25 +15,34 @@ DAY_NAMES = [
 ]
 
 
-def weekly_opening_hours(today=None, days=7):
+def _common_window(windows):
+    """The window that shows up most often; ties go to the earlier close.
+
+    The demo seed pads one day's shift so a last-minute booking still fits, and
+    that padding must not become the advertised hours. Counting the patterns
+    keeps the regular day and drops the outlier.
+    """
+    return sorted(
+        windows.items(), key=lambda item: (-item[1], item[0][1], item[0][0])
+    )[0][0]
+
+
+def weekly_opening_hours(today=None):
     """Return [(label, hours)] for Monday to Sunday, merged into runs."""
     today = today or date.today()
-    # Start tomorrow: the demo seed pads today's shift so the "within two hours"
-    # booking fits, and that padding must not become the advertised hours.
-    first = today + timedelta(days=1)
-    horizon = first + timedelta(days=days)
 
     rows = (
         db.session.query(WorkingShift)
-        .filter(WorkingShift.work_date >= first, WorkingShift.work_date < horizon)
+        .filter(WorkingShift.work_date >= today)
         .all()
     )
 
-    windows = {}
+    seen = {}
     for row in rows:
         day = row.work_date.weekday()
-        start, end = windows.get(day, (row.start_time, row.end_time))
-        windows[day] = (min(start, row.start_time), max(end, row.end_time))
+        seen.setdefault(day, Counter())[(row.start_time, row.end_time)] += 1
+
+    windows = {day: _common_window(counter) for day, counter in seen.items()}
 
     runs = []
     for day in range(7):
