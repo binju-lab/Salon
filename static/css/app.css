@@ -1871,18 +1871,11 @@ input[type="password"]::-ms-clear {
 }
 
 
-/* Sign-in problems sit between the intro and the form, not in a banner. The slot
-   always takes the same height, so a failed attempt does not resize the card.
-   This is the only place that uses the vivid #dc2626 instead of --accent. */
-.auth-slot {
-    display: flex;
-    align-items: center;
-    min-height: 2.2rem;
-    margin-top: .5rem;
-}
-
+/* Sign-in problems sit between the intro and the form, not in a banner. Only
+   present when there is something to say, so the card is compact the rest of
+   the time. This is the only place that uses the vivid #dc2626. */
 .auth-error {
-    margin: 0;
+    margin: 1.3rem 0 0;
     color: #dc2626;
     font-size: 1.15rem;
     font-weight: 700;
