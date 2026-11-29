@@ -1875,10 +1875,16 @@ input[type="password"]::-ms-clear {
    present when there is something to say, so the card is compact the rest of
    the time. This is the only place that uses the vivid #dc2626. */
 .auth-error {
-    margin: 1.3rem 0 0;
+    /* Pulls the line up into the space the intro paragraph leaves behind. */
+    margin: -15px 0 0;
     color: #dc2626;
     font-size: 1.15rem;
     font-weight: 700;
+}
+
+/* The form keeps its usual top margin; only the error state tightens it. */
+.auth-error + form {
+    margin-top: .67rem;
 }
 
 .password-wrap {
