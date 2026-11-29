@@ -1884,7 +1884,7 @@ input[type="password"]::-ms-clear {
 
 /* The form keeps its usual top margin; only the error state tightens it. */
 .auth-error + form {
-    margin-top: .67rem;
+    margin-top: .55rem;
 }
 
 .password-wrap {
