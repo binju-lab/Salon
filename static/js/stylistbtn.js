@@ -35,8 +35,10 @@ async function completeAppt(apptId) {
             throw new Error("HTTP " + response.status + " body=" + text);
         }
         const data = await response.json();
-        const state = document.querySelector(`#state_${apptId}`);
-        state.textContent = "state: " + data.state;
+        // const status = document.querySelector(`#status_${apptId}`);
+        // str = data.status;
+        // status.textContent = str.charAt(0).toUpperCase() + str.slice(1)
+        window.location.href = data.redirect_url;
     } catch (error) {
         console.error(error);
     }
@@ -59,8 +61,10 @@ async function cancelAppt(apptId) {
             throw new Error("HTTP " + response.status + " body=" + text);
         }
         const data = await response.json();
-        const state = document.querySelector(`#state_${apptId}`);
-        state.textContent = "state: " + data.state;
+        // const status = document.querySelector(`#status_${apptId}`);
+        // str = data.status;
+        // status.textContent = str.charAt(0).toUpperCase() + str.slice(1)
+        window.location.href = data.redirect_url;
     } catch (error) {
         console.error(error);
     }
@@ -83,8 +87,10 @@ async function noshowAppt(apptId) {
             throw new Error("HTTP " + response.status + " body=" + text);
         }
         const data = await response.json();
-        const state = document.querySelector(`#state_${apptId}`);
-        state.textContent = "state: " + data.state;
+        // const status = document.querySelector(`#status_${apptId}`);
+        // str = data.status;
+        // status.textContent = str.charAt(0).toUpperCase() + str.slice(1)
+        window.location.href = data.redirect_url;
     } catch (error) {
         console.error(error);
     }
