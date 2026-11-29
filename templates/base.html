@@ -51,9 +51,11 @@
     </header>
 
     <main class="container {% block main_class %}{% endblock %}">
+        {% block flashes %}
         {% for message in get_flashed_messages() %}
             <div class="alert alert--info" role="status">{{ message }}</div>
         {% endfor %}
+        {% endblock %}
 
         {% block content %}{% endblock %}
     </main>

@@ -1870,6 +1870,14 @@ input[type="password"]::-ms-clear {
     display: none;
 }
 
+/* Sign-in problems sit between the intro and the form, not in a banner. */
+.auth-error {
+    margin: 1.3rem 0 0;
+    color: #dc2626;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
 .password-wrap {
     position: relative;
     max-width: 26rem;
