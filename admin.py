@@ -1,37 +1,38 @@
 from flask import Blueprint, abort, redirect, render_template, request, url_for
-from flask_sqlalchemy import SQLAlchemy
 from flask_wtf import FlaskForm
 from wtforms import HiddenField, IntegerField, SelectField, StringField, SubmitField
 from wtforms.validators import DataRequired, NumberRange
 from auth import roles_required
-from models import Service
-from tests.test_staff import TEST_DATA
+from models import Appointment, Service, StaffService, Unavailability, User, WorkingShift, Workstation
+from models import db
+from flask_login import current_user
 
 # Role D: Ruizhe Zheng 24107708
 # 管理页面后端代码
 admin = Blueprint("admin", __name__, url_prefix='/admin')
-db = SQLAlchemy()
 
-# 暂时使用测试数据，后续与数据库连接
 def getCurrentAdmin():
-    return TEST_DATA["users"][4]
+    if current_user.is_authenticated:
+        return current_user
+    else:
+        return (
+            db.session.query(User)
+            .filter_by(role="admin")
+            .order_by(User.id)
+            .first()
+        )
 def getServices():
-    return TEST_DATA["services"]
+    return db.session.query(Service)
 def getStaffServices():
-    return TEST_DATA["staff_services"]
+    return db.session.query(StaffService)
 def getWorkstations():
-    return TEST_DATA["workstations"]
+    return db.session.query(Workstation)
 def getShifts():
-    return TEST_DATA["shifts"]
+    return db.session.query(WorkingShift)
 def getUnavailabilities():
-    return TEST_DATA["unavailabilities"]
+    return db.session.query(Unavailability)
 def getOverview():
-    return TEST_DATA["appointments"]
-
-user = getCurrentAdmin()
-servicelist = getServices()
-
-
+    return db.session.query(Appointment)
 
 # 登录到管理页面，主页 http://127.0.0.1:5000/admin/services
 
@@ -39,44 +40,44 @@ servicelist = getServices()
 @admin.get('/services')
 @roles_required("admin")
 def services():
-    return render_template('admin/adminServices.html',user=user,services=servicelist)
+    return render_template('admin/adminServices.html',user=getCurrentAdmin(),services=getServices())
 @admin.get('/staff-services')
 @roles_required("admin")
 def staff_services():
-    return render_template('admin/adminStaffServices.html',user=user,staff_services=getStaffServices())
+    return render_template('admin/adminStaffServices.html',user=getCurrentAdmin(),staff_services=getStaffServices())
 @admin.get('/workstations')
 @roles_required("admin")
 def workstations():
-    return render_template('admin/adminWorkstations.html',user=user,workstations=getWorkstations())
+    return render_template('admin/adminWorkstations.html',user=getCurrentAdmin(),workstations=getWorkstations())
 @admin.get('/shifts')
 @roles_required("admin")
 def shifts():
-    return render_template('admin/adminShifts.html',user=user,working_shifts=getShifts())
+    return render_template('admin/adminShifts.html',user=getCurrentAdmin(),working_shifts=getShifts())
 @admin.get('/unavailability')
 @roles_required("admin")
 def unavailability():
-    return render_template('admin/adminUnavailability.html',user=user,unavailabilities=getUnavailabilities())
+    return render_template('admin/adminUnavailability.html',user=getCurrentAdmin(),unavailabilities=getUnavailabilities())
 @admin.get('/overview')
 @roles_required("admin")
 def overview():
-    return render_template('admin/adminOverview.html',user=user,appointments=getOverview())
+    return render_template('admin/adminOverview.html',user=getCurrentAdmin(),appointments=getOverview())
 
 
 @admin.get('/services/new')
 @roles_required("admin")
 def addService():
-    newid = len(servicelist)+1
+    newid = db.session.query(db.func.max(Service.id)).scalar()+1
     form = ServiceForm(obj=None)
     form.id.data = newid
-    return render_template('admin/editService.html',user=user,form=form,op="add")
+    return render_template('admin/editService.html',user=getCurrentAdmin(),form=form,op="add")
 
 @admin.get('/services/<id>/edit')
 @roles_required("admin")
 def editService(id):
-    service = findServiceById(servicelist,int(id))
+    service = db.session.query(Service).get({"id":int(id)})
     form = ServiceForm(obj=service)
     form.id.data = id
-    return render_template('admin/editService.html',user=user,form=form,op="edit")
+    return render_template('admin/editService.html',user=getCurrentAdmin(),form=form,op="edit")
 
 @admin.post('/services/<id>/<op>')
 @roles_required("admin")
@@ -84,32 +85,32 @@ def submitService(id,op):
     print("service operation: "+op)
     form = ServiceForm()
     if form.validate_on_submit():
-        data = {
-            'id': form.id.data,
-            'name': form.name.data,
-            'description': form.description.data,
-            'price_minor': form.price_minor.data,
-            'duration_minutes': form.duration_minutes.data,
-            'workstation_type': form.required_workstation_type.data,
-            'is_active': True
-        }
+        data = Service(
+        id=form.id.data,
+        name=form.name.data,
+        description=form.description.data,
+        price_minor=form.price_minor.data,
+        duration_minutes=form.duration_minutes.data,
+        required_workstation_type=form.required_workstation_type.data,
+        is_active = True)
         match op:
             case "add":
-                servicelist.append(data)
+                db.session.add(data)
                 return redirect(url_for('admin.services'))
             case "edit":
-                ser = findServiceById(servicelist,int(id))
-                ser.name = data['name']
-                ser.description = data['description']
-                ser.price_minor = data['price_minor']
-                ser.duration_minutes = data['duration_minutes']
-                ser.required_workstation_type = data['workstation_type']
-                ser.is_active = data['is_active']
+                ser = db.session.query(Service).get({"id":int(id)})
+                ser.name = data.id
+                ser.description = data.name
+                ser.price_minor = data.price_minor
+                ser.duration_minutes = data.duration_minutes
+                ser.required_workstation_type = data.required_workstation_type
+                ser.is_active = data.is_active
+                db.session.commit()
                 return redirect(url_for('admin.services'))
             case _:
                 abort(400, description=f"Unknown operation: {op}")
     else:
-        return render_template('admin/editService.html',user=user,form=form,op=op)
+        return render_template('admin/editService.html',user=getCurrentAdmin(),form=form,op=op)
 
     
 
@@ -132,12 +133,6 @@ class ServiceForm(FlaskForm):
         validators=[DataRequired()],
     )
     submit = SubmitField('submit', render_kw={'class': 'btn btn-primary'})
-
-def findServiceById(services,id):
-    for s in services:
-        if s.id == id:
-            return s
-    return None
 
 
 
