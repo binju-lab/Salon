@@ -73,9 +73,8 @@
                         {% endif %}
                         {% if not appointment.can_cancel and not appointment.can_reschedule %}
                         <span class="muted">
-                            {% if appointment.is_past %}&mdash;
-                            {% elif appointment.is_started %}In progress
-                            {% else %}Less than two hours away{% endif %}
+                            {% if appointment.is_started and not appointment.is_past %}In progress
+                            {% else %}<span class="dash">&mdash;</span>{% endif %}
                         </span>
                         {% endif %}
                     </div>

@@ -527,8 +527,14 @@ table.grid {
 }
 
 .badge--past {
-    background: #f6ecc9;
-    color: #8a6a06;
+    background: #f8dd7a;
+    color: #6b4a00;
+}
+
+/* The dash that fills the action cell: same stroke, half again as wide. */
+.dash {
+    display: inline-block;
+    transform: scaleX(1.5);
 }
 
 .badge--cancelled {
