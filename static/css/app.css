@@ -157,6 +157,7 @@ body {
    optically low inside their line box, so the padding is trimmed at the top. */
 .site-header .btn--sm {
     padding: .3rem .9rem .46rem;
+    border-radius: 999px;
     font-size: 1.15rem;
     line-height: 1.25;
 }
@@ -526,8 +527,8 @@ table.grid {
 }
 
 .badge--past {
-    background: var(--surface-sunken);
-    color: var(--ink-soft);
+    background: #f6ecc9;
+    color: #8a6a06;
 }
 
 .badge--cancelled {
@@ -1206,8 +1207,9 @@ textarea:focus-visible,
     margin: .35rem 0 0;
     padding: 0;
     list-style: none;
-    color: var(--danger);
-    font-size: .85rem;
+    color: #dc2626;
+    font-weight: 700;
+    font-size: 1.05rem;
 }
 
 /* -------------------------------------------------------------------- hero */
