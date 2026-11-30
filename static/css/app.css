@@ -1765,8 +1765,14 @@ label, button, input, select, textarea,
 }
 
 .stylist-card .btn {
-    padding: .45rem 1rem;
+    padding: .45rem 1.1rem;
+    border-radius: 999px;
     font-size: 1.05rem;
+}
+
+/* The service card's link and the stylist card's action are pills too. */
+.service-card .btn {
+    border-radius: 999px;
 }
 
 /* My appointments: taller rows, calmer grid. */
