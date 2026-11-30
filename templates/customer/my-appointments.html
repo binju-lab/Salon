@@ -99,8 +99,8 @@
 </div>
 {% else %}
 <div class="empty">
-    You have no appointments yet.<br>
-    <a href="{{ url_for('customer.service_list') }}">Browse the services</a> to book your first one.
+    <span class="empty__body">You have no appointments yet.<br>
+    <a href="{{ url_for('customer.service_list') }}">Browse the services</a> to book your first one.</span>
 </div>
 {% endif %}
 {% endblock %}

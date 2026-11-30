@@ -655,13 +655,37 @@ form.stack .field:last-of-type {
     color: var(--ink-soft);
 }
 
+/* Empty state: no box, just a rule above and the mark beside the sentence. */
 .empty {
-    padding: 2.6rem 1.5rem;
-    border: 1px dashed var(--line-strong);
-    border-radius: var(--radius);
-    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.2rem;
+    max-width: 34rem;
+    margin: 0 auto;
+    padding: 1.5rem 0 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: transparent;
     color: var(--muted);
-    text-align: center;
+    text-align: left;
+}
+
+.empty__body {
+    text-align: left;
+}
+
+.empty::before {
+    content: "HS";
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font: 600 1rem/1 var(--serif);
 }
 
 /* ------------------------------------------------------- facts / definition */
