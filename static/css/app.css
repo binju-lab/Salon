@@ -624,8 +624,11 @@ form.stack .field:last-of-type {
 /* ------------------------------------------------------------------ alerts */
 
 .alert {
-    display: flex;
+    /* Only as wide as its message, never a full-width strip. */
+    display: inline-flex;
+    align-items: center;
     gap: .7rem;
+    max-width: 100%;
     margin: 0 0 1.6rem;
     padding: .85rem 1.1rem;
     border: 1px solid var(--line);
