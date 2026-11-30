@@ -390,12 +390,13 @@ HTML 请求的错误以重渲染页面为主，**但 HTTP 状态码必须是 §7
 
 | 方法 | 路径 | 请求字段 | 成功 | 失败 |
 |---|---|---|---|---|
-| POST | `/auth/register` | `name, email, password, csrf_token` | 302 `/auth/login` | 400 `VALIDATION_FAILED` |
+| POST | `/auth/register` | `name, email, password, password_confirm, csrf_token` | 302 `/auth/login` | 400 `VALIDATION_FAILED` |
 | POST | `/auth/login` | `email, password, csrf_token`，`next` 可带在查询串 | 302 `next` 或 `/` | 400 `VALIDATION_FAILED`；400 `CSRF_FAILED` |
 | POST | `/auth/logout` | `csrf_token` | 302 `/` | 405（GET）；400 `CSRF_FAILED` |
 | POST | `/auth/staff` | `name, email, password, csrf_token` | 302 `/auth/staff` | 400 `VALIDATION_FAILED`；403 `FORBIDDEN` |
 
 - `/auth/register` 创建的用户 `role` 恒为 `customer`；`/auth/staff` 创建的恒为 `stylist`。
+- `/auth/register` 的 `password_confirm` 必须与 `password` 一致，否则 400 `VALIDATION_FAILED`；`/auth/staff` 不要求该字段。
 - 约束：`password` 长度 8–128；`name` ≤ 100；`email` ≤ 254，全局唯一且不区分大小写。
 - **无** `password2`、**无** `remember`、无邮件验证、无找回密码、无改密码。
 

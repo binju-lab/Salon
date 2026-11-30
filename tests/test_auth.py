@@ -93,7 +93,7 @@ class AuthenticationTests(unittest.TestCase):
         email = "new.customer@example.com"
         registration = self._post_form(
             "/auth/register", name="New Customer", email="NEW.CUSTOMER@example.com",
-            password=DEMO_PASSWORD, role="admin",
+            password=DEMO_PASSWORD, password_confirm=DEMO_PASSWORD, role="admin",
         )
         self.assertEqual(registration.status_code, 302)
         with self.app.app_context():
@@ -115,7 +115,8 @@ class AuthenticationTests(unittest.TestCase):
     def test_duplicate_registration_preserves_existing_user(self):
         user_id, email = self._add_user("Original", "customer")
         response = self._post_form(
-            "/auth/register", name="Replacement", email=email.upper(), password=DEMO_PASSWORD
+            "/auth/register", name="Replacement", email=email.upper(),
+            password=DEMO_PASSWORD, password_confirm=DEMO_PASSWORD
         )
         self.assertEqual(response.status_code, 200)
         with self.app.app_context():

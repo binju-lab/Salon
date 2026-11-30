@@ -6,7 +6,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 from flask_wtf import FlaskForm
 from sqlalchemy.exc import IntegrityError
 from wtforms import EmailField, PasswordField, StringField
-from wtforms.validators import DataRequired, Email, Length
+from wtforms.validators import DataRequired, Email, EqualTo, Length
 
 from models import User, db
 
@@ -25,6 +25,15 @@ class AccountForm(FlaskForm):
         validators=[DataRequired(), Length(max=254), Email()],
     )
     password = PasswordField("Password", validators=[DataRequired(), Length(min=8, max=128)])
+
+
+class RegisterForm(AccountForm):
+    """Registration asks for the password twice; staff creation does not."""
+
+    password_confirm = PasswordField(
+        "Password again",
+        validators=[DataRequired(), EqualTo("password", message="The passwords do not match.")],
+    )
 
 
 class LoginForm(FlaskForm):
@@ -84,7 +93,7 @@ def _save_account(form, role):
 def register():
     if current_user.is_authenticated:
         return redirect(url_for("index"))
-    form = AccountForm()
+    form = RegisterForm()
     if form.validate_on_submit() and _save_account(form, "customer"):
         flash("Account created. You can now sign in.")
         return redirect(url_for("auth.login"))

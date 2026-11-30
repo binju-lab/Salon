@@ -531,6 +531,11 @@ table.grid {
     color: #52606c;
 }
 
+/* Error pages keep the same pill shape as every other action. */
+.error-page .btn {
+    border-radius: 999px;
+}
+
 /* The dash that fills the action cell: same stroke, half again as wide. */
 .dash {
     display: inline-block;
