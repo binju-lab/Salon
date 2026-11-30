@@ -527,8 +527,8 @@ table.grid {
 }
 
 .badge--past {
-    background: #fdf4c1;
-    color: #8a6a00;
+    background: #e9edf0;
+    color: #52606c;
 }
 
 /* The dash that fills the action cell: same stroke, half again as wide. */
