@@ -5,18 +5,24 @@
 {% block content %}
 <div class="auth-shell">
     <div class="auth-card">
-        <p class="eyebrow">{% if is_login %}Welcome back{% elif 'stylist' in title %}Staff account{% else %}New customer{% endif %}</p>
+        <p class="eyebrow">{% if is_login %}Welcome back{% elif is_staff_creation %}Staff account{% else %}New customer{% endif %}</p>
         <h1>{{ title }}</h1>
         <p class="muted">
             {% if is_login %}
                 Sign in to see your appointments and book a new time.
+            {% elif is_staff_creation %}
+                Create a stylist account so a staff member can sign in and view their daily schedule.
             {% else %}
                 Create an account to book and manage your own appointments.
             {% endif %}
         </p>
 
-        {% for message in get_flashed_messages() %}
+        {% for category, message in get_flashed_messages(with_categories=True) %}
+        {% if category == 'ok' %}
+        <div class="alert alert--ok" role="status">{{ message }}</div>
+        {% else %}
         <p class="auth-error" role="alert">{{ message }}</p>
+        {% endif %}
         {% endfor %}
 
         <form method="post" novalidate>
@@ -53,13 +59,19 @@
             <button type="submit" class="btn btn--primary">{{ title }}</button>
         </form>
 
+        {% if is_login %}
         <p class="auth-alt">
-            {% if is_login %}
-                No account yet ? <a href="{{ url_for('auth.register') }}">Create one</a>
-            {% else %}
-                Already registered ? <a href="{{ url_for('auth.login') }}">Sign in</a>
-            {% endif %}
+            No account yet ? <a href="{{ url_for('auth.register') }}">Create one</a>
         </p>
+        {% elif is_staff_creation %}
+        <p class="auth-alt">
+            Finished adding staff ? <a href="{{ url_for('admin.services') }}">Back to salon admin</a>
+        </p>
+        {% else %}
+        <p class="auth-alt">
+            Already registered ? <a href="{{ url_for('auth.login') }}">Sign in</a>
+        </p>
+        {% endif %}
     </div>
 </div>
 <script src="{{ url_for('static', filename='js/password.js') }}" defer></script>

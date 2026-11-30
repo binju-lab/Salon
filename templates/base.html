@@ -24,7 +24,15 @@
                     <a href="{{ url_for('customer.my_appointments') }}"
                        {% if endpoint in ('customer.my_appointments', 'customer.reschedule_form') %}aria-current="page"{% endif %}>My appointments</a>
                 {% endif %}
+                {% if current_user.is_authenticated and current_user.role == 'stylist' %}
+                    <a href="{{ url_for('staff.stylist_day') }}"
+                       {% if endpoint.startswith('staff.') %}aria-current="page"{% endif %}>My schedule</a>
+                {% endif %}
                 {% if current_user.is_authenticated and current_user.role == 'admin' %}
+                    <a href="{{ url_for('admin.services') }}"
+                       {% if endpoint.startswith('admin.') and endpoint != 'admin.overview' %}aria-current="page"{% endif %}>Salon admin</a>
+                    <a href="{{ url_for('admin.overview') }}"
+                       {% if endpoint == 'admin.overview' %}aria-current="page"{% endif %}>Overview</a>
                     <a href="{{ url_for('auth.create_staff') }}"
                        {% if endpoint == 'auth.create_staff' %}aria-current="page"{% endif %}>Create stylist account</a>
                 {% endif %}

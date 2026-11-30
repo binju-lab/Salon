@@ -52,7 +52,7 @@ A database seeded before the password became fixed keeps its old random password
 .\.venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-Expect `Ran 138 tests ... OK`. Breakdown: `test_auth.py` 9, `test_contracts.py` 11, `test_booking_rules.py` 68, `test_customer.py` 50. Any other number means the baseline is broken; repair it before adding features.
+Expect `Ran 139 tests ... OK`. Breakdown: `test_auth.py` 9, `test_contracts.py` 12, `test_booking_rules.py` 68, `test_customer.py` 50. Any other number means the baseline is broken; repair it before adding features.
 
 ## File ownership
 
@@ -65,9 +65,9 @@ Expect `Ran 138 tests ... OK`. Breakdown: `test_auth.py` 9, `test_contracts.py` 
 
 Only B edits `app.py`. A, C and D deliver a blueprint object and tell B its name; B adds the import and the `register_blueprint` line.
 
-Blueprints currently wired: `auth`, `slots_api` (from `availability.py`), `customer`. The `staff` and `admin` slots are still commented out.
+Blueprints currently wired: `auth`, `slots_api` (from `availability.py`), `customer`, `staff`, `admin`.
 
 ## Current gaps
 
 - Role C scope is complete: catalogue, detail, booking form, my appointments, create, cancel and reschedule. Every write goes through `booking.py`; `booking.BookingError` subclasses already carry `error_code` and `http_status`, so views only translate them. Do not duplicate availability or transaction logic in a view.
-- `staff.py` and `admin.py` do not exist. Every `/staff/*` and `/admin/*` route is missing.
+- Role D's `staff` and `admin` blueprints are wired into `app.py` and linked in `templates/base.html`; automated tests in `tests/test_staff_admin.py` are still pending.

@@ -96,7 +96,7 @@ def register():
     form = RegisterForm()
     if form.validate_on_submit():
         if _save_account(form, "customer"):
-            flash("Account created. You can now sign in.")
+            flash("Account created. You can now sign in.", "ok")
             return redirect(url_for("auth.login"))
     elif request.method == "POST" and form.password_confirm.errors:
         # Keep the first password, empty the box that has to be typed again.
@@ -146,7 +146,7 @@ def login():
             session.clear()
             login_user(user)
             return redirect(_login_destination())
-        flash("The email or password is incorrect.")
+        flash("The email or password is incorrect.", "error")
     # The form has no explicit action, so a safe ?next=... query survives a
     # validation error and is checked again after successful authentication.
     return render_template("auth/form.html", form=form, title="Sign in", is_login=True)
@@ -165,6 +165,11 @@ def logout():
 def create_staff():
     form = AccountForm()
     if form.validate_on_submit() and _save_account(form, "stylist"):
-        flash("Stylist account created.")
+        flash("Stylist account created.", "ok")
         return redirect(url_for("auth.create_staff"))
-    return render_template("auth/form.html", form=form, title="Create stylist account")
+    return render_template(
+        "auth/form.html",
+        form=form,
+        title="Create stylist account",
+        is_staff_creation=True,
+    )

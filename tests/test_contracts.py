@@ -473,6 +473,10 @@ class SeedPreservationTests(unittest.TestCase):
                 self.assertNotIn('class="subnav"', body)
                 self.assertIn('href="/services"', body)
                 self.assertNotIn('href="/my-appointments"', body)
+                self.assertNotIn('href="/staff/schedule"', body)
+                self.assertNotIn('href="/admin/services"', body)
+                self.assertNotIn('href="/admin/overview"', body)
+                self.assertNotIn('href="/auth/staff"', body)
 
             customer_client, response = self._login_as(app, "customer1@example.com", DEFAULT_DEMO_PASSWORD)
             self.assertEqual(response.status_code, 302)
@@ -484,12 +488,101 @@ class SeedPreservationTests(unittest.TestCase):
                 self.assertNotIn('class="subnav"', body)
                 self.assertIn('href="/services"', body)
                 self.assertIn('href="/my-appointments"', body)
+                self.assertNotIn('href="/staff/schedule"', body)
+                self.assertNotIn('href="/admin/services"', body)
+                self.assertNotIn('href="/admin/overview"', body)
+                self.assertNotIn('href="/auth/staff"', body)
+
+            stylist_client, response = self._login_as(app, "stylist1@example.com", DEFAULT_DEMO_PASSWORD)
+            self.assertEqual(response.status_code, 302)
+            stylist_home = stylist_client.get("/").get_data(as_text=True)
+            self.assertIn('href="/services"', stylist_home)
+            self.assertIn('href="/staff/schedule"', stylist_home)
+            self.assertNotIn('href="/my-appointments"', stylist_home)
+            self.assertNotIn('href="/admin/services"', stylist_home)
+            self.assertNotIn('href="/admin/overview"', stylist_home)
+            self.assertNotIn('href="/auth/staff"', stylist_home)
+            stylist_schedule = stylist_client.get("/staff/schedule")
+            self.assertEqual(stylist_schedule.status_code, 200)
+            self.assertIn('href="/staff/schedule"', stylist_schedule.get_data(as_text=True))
 
             admin_client, response = self._login_as(app, "admin@example.com", DEFAULT_DEMO_PASSWORD)
             self.assertEqual(response.status_code, 302)
             admin_html = admin_client.get("/").get_data(as_text=True)
             self.assertIn('href="/services"', admin_html)
+            self.assertIn('href="/admin/services"', admin_html)
+            self.assertIn('href="/admin/overview"', admin_html)
             self.assertIn('href="/auth/staff"', admin_html)
             self.assertNotIn('href="/my-appointments"', admin_html)
+            self.assertNotIn('href="/staff/schedule"', admin_html)
+        finally:
+            self._dispose_app(app)
+
+    def test_auth_forms_use_context_appropriate_copy_and_flash_styles(self):
+        app = self._make_isolated_app("isolated-auth-form-copy-test")
+        try:
+            runner = app.test_cli_runner()
+            with mock.patch.dict(os.environ, {"SEED_PASSWORD": ""}, clear=False):
+                self.assertEqual(runner.invoke(args=["seed"]).exit_code, 0)
+
+            admin_client, response = self._login_as(app, "admin@example.com", DEFAULT_DEMO_PASSWORD)
+            self.assertEqual(response.status_code, 302)
+
+            staff_page = admin_client.get("/auth/staff")
+            self.assertEqual(staff_page.status_code, 200)
+            staff_html = staff_page.get_data(as_text=True)
+            self.assertIn("Staff account", staff_html)
+            self.assertIn("Create a stylist account", staff_html)
+            self.assertIn('href="/admin/services"', staff_html)
+            self.assertNotIn("Already registered", staff_html)
+            self.assertNotIn("Create an account to book and manage your own appointments.", staff_html)
+
+            parser = _CsrfTokenParser()
+            parser.feed(staff_html)
+            self.assertTrue(parser.token)
+            created = admin_client.post(
+                "/auth/staff",
+                data={
+                    "csrf_token": parser.token,
+                    "name": "Demo Stylist 3",
+                    "email": "stylist3@example.com",
+                    "password": DEFAULT_DEMO_PASSWORD,
+                },
+                follow_redirects=True,
+            )
+            self.assertEqual(created.status_code, 200)
+            created_html = created.get_data(as_text=True)
+            self.assertIn('class="alert alert--ok"', created_html)
+            self.assertIn("Stylist account created.", created_html)
+            self.assertNotIn('class="auth-error"', created_html)
+
+            guest = app.test_client()
+            reg_page = guest.get("/auth/register")
+            self.assertEqual(reg_page.status_code, 200)
+            reg_parser = _CsrfTokenParser()
+            reg_parser.feed(reg_page.get_data(as_text=True))
+            self.assertTrue(reg_parser.token)
+            registered = guest.post(
+                "/auth/register",
+                data={
+                    "csrf_token": reg_parser.token,
+                    "name": "Fresh Customer",
+                    "email": "fresh.customer@example.com",
+                    "password": DEFAULT_DEMO_PASSWORD,
+                    "password_confirm": DEFAULT_DEMO_PASSWORD,
+                },
+                follow_redirects=True,
+            )
+            self.assertEqual(registered.status_code, 200)
+            reg_done_html = registered.get_data(as_text=True)
+            self.assertIn('class="alert alert--ok"', reg_done_html)
+            self.assertIn("Account created. You can now sign in.", reg_done_html)
+            self.assertNotIn('class="auth-error"', reg_done_html)
+
+            _, bad_login = self._login_as(app, "customer1@example.com", "WrongPassword!99")
+            self.assertEqual(bad_login.status_code, 200)
+            bad_login_html = bad_login.get_data(as_text=True)
+            self.assertIn('class="auth-error"', bad_login_html)
+            self.assertIn("The email or password is incorrect.", bad_login_html)
         finally:
             self._dispose_app(app)
