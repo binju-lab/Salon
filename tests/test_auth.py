@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 from html.parser import HTMLParser
 import unittest
+from unittest import mock
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from flask import abort
@@ -10,7 +11,8 @@ from flask_login import current_user
 from sqlalchemy import select
 
 from app import create_app
-from auth import require_appointment_access, roles_required
+import auth
+from auth import is_safe_next, require_appointment_access, roles_required
 from models import Appointment, Service, User, Workstation, db
 
 
@@ -553,3 +555,198 @@ class AuthenticationTests(unittest.TestCase):
         self.assertFalse(payload["is_active"])
         self.assertNotIn("password_hash", payload)
         self.assertNotIn("password", payload)
+
+    def test_security_headers_are_set_and_sensitive_responses_are_not_cached(self):
+        _, email = self._add_user("Header Customer", "customer")
+
+        for path in ("/", "/auth/login", "/services"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
+                self.assertEqual(response.headers.get("X-Frame-Options"), "DENY")
+                self.assertEqual(response.headers.get("Referrer-Policy"), "same-origin")
+
+        login_page = self.client.get("/auth/login")
+        self.assertEqual(login_page.headers.get("Cache-Control"), "no-store")
+
+        static_css = self.client.get("/static/css/app.css")
+        self.assertEqual(static_css.status_code, 200)
+        self.assertEqual(static_css.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertNotEqual(static_css.headers.get("Cache-Control"), "no-store")
+        static_css.close()
+
+        api_denied = self.client.get("/api/slots")
+        self.assertEqual(api_denied.status_code, 401)
+        self.assertEqual(api_denied.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(api_denied.headers.get("X-Frame-Options"), "DENY")
+
+        self.assertEqual(self._login(email).status_code, 302)
+        authed = self.client.get("/_test/session")
+        self.assertEqual(authed.status_code, 200)
+        self.assertEqual(authed.headers.get("Cache-Control"), "no-store")
+
+    def test_login_rate_limit_blocks_repeated_failures_and_recovers_after_window(self):
+        _, email = self._add_user("Rate Limited", "customer")
+        _, other_email = self._add_user("Unaffected User", "customer")
+        self.app.config["LOGIN_RATE_LIMIT_MAX_ATTEMPTS"] = 3
+        self.app.config["LOGIN_RATE_LIMIT_WINDOW_SECONDS"] = 60
+
+        clock = [1000.0]
+        with mock.patch.object(auth, "_monotonic_now", side_effect=lambda: clock[0]):
+            for attempt in range(3):
+                clock[0] += 1.0
+                res = self._login(email, f"wrong-pass-{attempt}")
+                self.assertEqual(res.status_code, 200)
+
+            # Fourth attempt is throttled even with the correct password.
+            clock[0] += 1.0
+            blocked_html = self._login(email, DEMO_PASSWORD)
+            self.assertEqual(blocked_html.status_code, 429)
+            self.assertIn("Retry-After", blocked_html.headers)
+            self.assertGreater(int(blocked_html.headers["Retry-After"]), 0)
+            self.assertIn("Too many failed sign-in attempts", blocked_html.get_data(as_text=True))
+            self.assertEqual(self.client.get("/_test/session").status_code, 302)
+
+            # JSON caller receives structured 429 RATE_LIMITED with Retry-After.
+            page = self.client.get("/auth/login")
+            parser = CsrfFieldParser()
+            parser.feed(page.get_data(as_text=True))
+            blocked_json = self.client.post(
+                "/auth/login",
+                data={"csrf_token": parser.token, "email": email, "password": DEMO_PASSWORD},
+                headers={"Accept": "application/json"},
+            )
+            self.assertEqual(blocked_json.status_code, 429)
+            self.assertEqual(blocked_json.get_json()["error"], "RATE_LIMITED")
+            self.assertGreater(blocked_json.get_json()["retry_after"], 0)
+            self.assertIn("Retry-After", blocked_json.headers)
+
+            # Another user from the same IP is not locked out.
+            other_client = self.app.test_client()
+            other_page = other_client.get("/auth/login")
+            other_parser = CsrfFieldParser()
+            other_parser.feed(other_page.get_data(as_text=True))
+            other_login = other_client.post(
+                "/auth/login",
+                data={"csrf_token": other_parser.token, "email": other_email, "password": DEMO_PASSWORD},
+            )
+            self.assertEqual(other_login.status_code, 302)
+
+            # Advancing past the window restores login for the original account.
+            clock[0] += 65.0
+            recovered = self._login(email, DEMO_PASSWORD)
+            self.assertEqual(recovered.status_code, 302)
+            self.assertEqual(self.client.get("/_test/session").status_code, 200)
+
+    def test_successful_login_clears_previous_failed_attempts(self):
+        _, email = self._add_user("Reset Counter", "customer")
+        self.app.config["LOGIN_RATE_LIMIT_MAX_ATTEMPTS"] = 3
+        self.app.config["LOGIN_RATE_LIMIT_WINDOW_SECONDS"] = 300
+
+        self.assertEqual(self._login(email, "wrong-1").status_code, 200)
+        self.assertEqual(self._login(email, "wrong-2").status_code, 200)
+        self.assertEqual(self._login(email, DEMO_PASSWORD).status_code, 302)
+        self.assertEqual(self._post_form("/auth/logout", form_path="/").status_code, 302)
+
+        # Two more failures after a clean login stay below the limit of 3.
+        self.assertEqual(self._login(email, "wrong-3").status_code, 200)
+        self.assertEqual(self._login(email, "wrong-4").status_code, 200)
+        self.assertEqual(self._login(email, DEMO_PASSWORD).status_code, 302)
+
+    def test_registration_password_confirmation_mismatch_and_missing_are_rejected(self):
+        missing_confirm = self._post_form(
+            "/auth/register",
+            name="Missing Confirm",
+            email="missing.confirm@example.com",
+            password=DEMO_PASSWORD,
+        )
+        self.assertEqual(missing_confirm.status_code, 200)
+
+        mismatched = self._post_form(
+            "/auth/register",
+            name="Mismatch Customer",
+            email="mismatch.customer@example.com",
+            password=DEMO_PASSWORD,
+            password_confirm="DifferentPass!99",
+        )
+        self.assertEqual(mismatched.status_code, 200)
+        html = mismatched.get_data(as_text=True)
+        self.assertIn("The passwords do not match.", html)
+        self.assertIn(f'name="password" type="password"', html)
+        self.assertNotIn('value="DifferentPass!99"', html)
+
+        with self.app.app_context():
+            self.assertEqual(db.session.scalars(select(User)).all(), [])
+
+    def test_registration_enforces_password_name_and_email_boundaries(self):
+        invalid_cases = [
+            ("Short Pass", "short@example.com", "1234567"),
+            ("Long Pass", "long@example.com", "a" * 129),
+            ("N" * 101, "longname@example.com", DEMO_PASSWORD),
+            ("Bad Email", "not-an-email", DEMO_PASSWORD),
+        ]
+        for name, email, password in invalid_cases:
+            with self.subTest(email=email):
+                res = self._post_form(
+                    "/auth/register",
+                    name=name,
+                    email=email,
+                    password=password,
+                    password_confirm=password,
+                )
+                self.assertEqual(res.status_code, 200)
+
+        with self.app.app_context():
+            self.assertEqual(db.session.scalars(select(User)).all(), [])
+
+        for label, password in (("min-8", "Abcd1234"), ("max-128", "P" * 128)):
+            with self.subTest(label=label):
+                self.client = self.app.test_client()
+                res = self._post_form(
+                    "/auth/register",
+                    name=f"Valid {label}",
+                    email=f"{label}@example.com",
+                    password=password,
+                    password_confirm=password,
+                )
+                self.assertEqual(res.status_code, 302)
+
+    def test_login_rotates_session_and_deactivated_user_gets_json_401(self):
+        user_id, email = self._add_user("Session User", "customer")
+        with self.client.session_transaction() as sess:
+            sess["pre_login_marker"] = "untrusted"
+
+        self.assertEqual(self._login(email).status_code, 302)
+        with self.client.session_transaction() as sess:
+            self.assertNotIn("pre_login_marker", sess)
+            self.assertIn("_user_id", sess)
+
+        with self.app.app_context():
+            db.session.get(User, user_id).is_active = False
+            db.session.commit()
+
+        api_res = self.client.get("/_test/json/protected", headers={"Accept": "application/json"})
+        self.assertEqual(api_res.status_code, 401)
+        payload = api_res.get_json()
+        self.assertEqual(payload["error"], "AUTH_REQUIRED")
+        self.assertEqual(payload["login_url"], "/auth/login")
+
+    def test_is_safe_next_rejects_control_chars_double_encoding_and_relative_paths(self):
+        self.assertTrue(is_safe_next("/my-appointments?booked=7"))
+        self.assertTrue(is_safe_next("/appointments/12/reschedule"))
+        for unsafe in (
+            "",
+            None,
+            "admin/services",
+            "//evil.example/path",
+            "///evil.example",
+            "/%252F%252Fevil.example",
+            "/services/../admin",
+            "/\r\nSet-Cookie:a=b",
+            "/\x00/services",
+            "javascript:alert(1)",
+            "https://evil.example/login",
+        ):
+            with self.subTest(unsafe=unsafe):
+                self.assertFalse(is_safe_next(unsafe))

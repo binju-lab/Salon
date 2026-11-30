@@ -13,7 +13,11 @@ from hours import weekly_opening_hours  # C 交付：首页营业时间
 from staff import staff  # D 交付
 from admin import admin  # D 交付
 from models import User, db
-from responses import register_error_handlers, register_login_response_handler
+from responses import (
+    register_error_handlers,
+    register_login_response_handler,
+    register_security_headers,
+)
 from seed import register_seed_command
 
 login_manager = LoginManager()
@@ -38,6 +42,8 @@ def create_app(test_config=None):
         SQLALCHEMY_DATABASE_URI="sqlite:///salon.sqlite3",
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
+        LOGIN_RATE_LIMIT_MAX_ATTEMPTS=5,
+        LOGIN_RATE_LIMIT_WINDOW_SECONDS=300,
     )
     if test_config is not None:
         app.config.update(test_config)
@@ -58,6 +64,7 @@ def create_app(test_config=None):
     app.register_blueprint(staff)
     app.register_blueprint(admin)
     register_error_handlers(app)
+    register_security_headers(app)
     register_seed_command(app)
 
     @app.get("/")

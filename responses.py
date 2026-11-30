@@ -1,6 +1,7 @@
 """Shared response conventions for HTML pages and JSON/fetch requests."""
 
 from flask import jsonify, redirect, render_template, request, url_for
+from flask_login import current_user
 from flask_wtf.csrf import CSRFError
 from werkzeug.exceptions import HTTPException
 
@@ -12,6 +13,7 @@ _HTTP_ERROR_CODES = {
     404: "NOT_FOUND",
     405: "METHOD_NOT_ALLOWED",
     409: "CONFLICT",
+    429: "RATE_LIMITED",
     500: "SERVER_ERROR",
 }
 
@@ -93,6 +95,7 @@ def register_error_handlers(app):
                 404: "The requested resource was not found.",
                 405: "The HTTP method is not allowed for this resource.",
                 409: "The request conflicts with the current state.",
+                429: "Too many requests. Please try again later.",
             }
             return json_error(code, messages.get(error.code, "The request failed."), error.code)
         # Browser requests get the shared styled error page so a 404 or 403 does
@@ -104,3 +107,17 @@ def register_error_handlers(app):
         if wants_json():
             return json_error("SERVER_ERROR", "An unexpected server error occurred.", 500)
         return render_template("errors/error.html", status=500), 500
+
+
+def register_security_headers(app):
+    """Attach baseline browser-hardening headers to every response."""
+
+    @app.after_request
+    def add_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        if not request.path.startswith("/static/"):
+            if current_user.is_authenticated or request.path.startswith("/auth/"):
+                response.headers.setdefault("Cache-Control", "no-store")
+        return response

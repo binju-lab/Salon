@@ -1,8 +1,24 @@
+from collections import deque
 from datetime import datetime
 from functools import wraps
+import math
+import threading
+import time
 from urllib.parse import unquote, urlsplit
 
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    flash,
+    jsonify,
+    make_response,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from flask_login import current_user, login_required, login_user, logout_user
 from flask_wtf import FlaskForm
 from sqlalchemy.exc import IntegrityError
@@ -14,6 +30,72 @@ from responses import json_error, wants_json
 
 auth = Blueprint("auth", __name__, url_prefix="/auth")
 VALID_ACCOUNT_ROLES = ("customer", "stylist", "admin")
+
+
+def _monotonic_now():
+    """Monotonic clock helper; tests patch this to verify rate-limit expiry."""
+    return time.monotonic()
+
+
+class LoginRateLimiter:
+    """In-memory sliding-window throttle for failed sign-in attempts.
+
+    Stored per Flask app instance so isolated test apps never share state, and
+    keyed by ``(client_ip, email)`` so guessing against one account does not
+    lock out other users on the same salon Wi-Fi network.
+    """
+
+    def __init__(self):
+        self._attempts = {}
+        self._lock = threading.Lock()
+
+    def _prune(self, bucket, now, window_seconds):
+        cutoff = now - window_seconds
+        while bucket and bucket[0] <= cutoff:
+            bucket.popleft()
+
+    def retry_after(self, key, *, max_attempts, window_seconds, now=None):
+        if max_attempts <= 0 or window_seconds <= 0:
+            return 0
+        moment = _monotonic_now() if now is None else now
+        with self._lock:
+            bucket = self._attempts.get(key)
+            if not bucket:
+                return 0
+            self._prune(bucket, moment, window_seconds)
+            if not bucket:
+                self._attempts.pop(key, None)
+                return 0
+            if len(bucket) < max_attempts:
+                return 0
+            remaining = window_seconds - (moment - bucket[0])
+            return max(1, int(math.ceil(remaining)))
+
+    def record_failure(self, key, *, window_seconds, now=None):
+        if window_seconds <= 0:
+            return
+        moment = _monotonic_now() if now is None else now
+        with self._lock:
+            bucket = self._attempts.setdefault(key, deque())
+            self._prune(bucket, moment, window_seconds)
+            bucket.append(moment)
+
+    def clear(self, key):
+        with self._lock:
+            self._attempts.pop(key, None)
+
+
+def _get_login_rate_limiter():
+    limiter = current_app.extensions.get("login_rate_limiter")
+    if limiter is None:
+        limiter = LoginRateLimiter()
+        current_app.extensions["login_rate_limiter"] = limiter
+    return limiter
+
+
+def _login_throttle_key(email):
+    remote = request.remote_addr or "unknown"
+    return (remote, _normalize_email(email) or "")
 
 
 def _normalize_email(value):
@@ -118,7 +200,11 @@ def is_safe_next(target):
     decoded = target
     for _ in range(3):
         decoded = unquote(decoded)
-    if any(ord(char) < 32 or ord(char) == 127 for char in decoded) or "\\" in decoded:
+    if (
+        any(ord(char) < 32 or ord(char) == 127 for char in decoded)
+        or "\\" in decoded
+        or decoded.startswith("//")
+    ):
         return False
     try:
         parts = urlsplit(decoded)
@@ -144,11 +230,42 @@ def login():
         return redirect(_login_destination())
     form = LoginForm()
     if form.validate_on_submit():
+        max_attempts = current_app.config.get("LOGIN_RATE_LIMIT_MAX_ATTEMPTS", 5)
+        window_seconds = current_app.config.get("LOGIN_RATE_LIMIT_WINDOW_SECONDS", 300)
+        limiter = _get_login_rate_limiter()
+        key = _login_throttle_key(form.email.data)
+        wait_seconds = limiter.retry_after(
+            key,
+            max_attempts=max_attempts,
+            window_seconds=window_seconds,
+        )
+        if wait_seconds > 0:
+            message = "Too many failed sign-in attempts. Please try again later."
+            if wants_json():
+                payload, status = json_error(
+                    "RATE_LIMITED",
+                    message,
+                    429,
+                    retry_after=wait_seconds,
+                )
+                response = make_response(payload, status)
+                response.headers["Retry-After"] = str(wait_seconds)
+                return response
+            flash(message, "error")
+            response = make_response(
+                render_template("auth/form.html", form=form, title="Sign in", is_login=True),
+                429,
+            )
+            response.headers["Retry-After"] = str(wait_seconds)
+            return response
+
         user = db.session.scalar(db.select(User).where(User.email == form.email.data))
         if user is not None and user.is_active and user.check_password(form.password.data):
+            limiter.clear(key)
             session.clear()
             login_user(user)
             return redirect(_login_destination())
+        limiter.record_failure(key, window_seconds=window_seconds)
         flash("The email or password is incorrect.", "error")
     # The form has no explicit action, so a safe ?next=... query survives a
     # validation error and is checked again after successful authentication.

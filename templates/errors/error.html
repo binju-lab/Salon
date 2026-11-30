@@ -6,6 +6,7 @@
     '404': 'Page <span class="hl">not found</span>',
     '405': 'That action is <span class="hl">not allowed</span> here',
     '409': 'That conflicts with the current state',
+    '429': 'Too many <span class="hl">requests</span>',
     '500': 'Something went wrong'
 } %}
 {% set bodies = {
@@ -14,6 +15,7 @@
     '404': 'The page or record you asked for <span class="hl">does not exist</span>, or it is <span class="hl">no longer available</span> to you.',
     '405': 'This address <span class="hl">does not accept</span> that kind of request. Follow a link or button instead.',
     '409': 'The record changed while you were working on it. Reload the page to see the current state.',
+    '429': 'There were too many attempts in a short time. Please <span class="hl">wait a moment</span> and try again.',
     '500': 'The server could not complete the request. <span class="hl">Nothing was saved</span>. Try again in a moment.'
 } %}
 {% block main_class %}container--center{% endblock %}
