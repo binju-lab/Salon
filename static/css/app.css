@@ -1949,7 +1949,14 @@ form.stack > .btn--primary {
 }
 
 .empty {
-    font-size: 1.1rem;
+    font-size: 1.3rem;
+    font-weight: 700;
+}
+
+/* The link inside an empty state is the same size but stays unstressed. */
+.empty a {
+    font-size: 1.3rem;
+    font-weight: 400;
 }
 
 .stylist-chip {
@@ -2398,7 +2405,7 @@ body.modal-open {
 }
 
 .empty::after {
-    content: "1.10rem  #44403c";
+    content: "1.30rem  #44403c";
     left: 0;
     bottom: calc(100% + 6px);
 }

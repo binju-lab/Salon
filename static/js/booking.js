@@ -20,7 +20,7 @@
 
     // Wording for every empty_reason the contract allows.
     var EMPTY_REASONS = {
-        NO_SHIFT: "The stylist does not work on that day.",
+        NO_SHIFT: 'The stylist <span class="hl">does not work</span> on that day.',
         ALL_TAKEN: "Every remaining time on that day is already taken.",
         NO_WORKSTATION: "No suitable chair is free on that day.",
         NOT_QUALIFIED: "This stylist cannot perform that service."
@@ -28,6 +28,11 @@
 
     function setStatus(text) {
         statusEl.textContent = text;
+    }
+
+    // Only our own wordings go through here; nothing user-supplied.
+    function setReason(html) {
+        statusEl.innerHTML = html;
     }
 
     function resetSelection() {
@@ -117,7 +122,7 @@
                 }
 
                 // A missing reason still means "nothing bookable", so fall back to it.
-                setStatus(EMPTY_REASONS[payload.empty_reason] || EMPTY_REASONS.ALL_TAKEN);
+                setReason(EMPTY_REASONS[payload.empty_reason] || EMPTY_REASONS.ALL_TAKEN);
             })
             .catch(function () {
                 // No automatic retry: a repeat could hide a real outage.
