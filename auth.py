@@ -94,6 +94,9 @@ def register():
     if current_user.is_authenticated:
         return redirect(url_for("index"))
     form = RegisterForm()
+    if request.method == "POST" and form.password_confirm.errors:
+        # Ask again from an empty box rather than leaving the wrong value in place.
+        form.password_confirm.data = ""
     if form.validate_on_submit() and _save_account(form, "customer"):
         flash("Account created. You can now sign in.")
         return redirect(url_for("auth.login"))

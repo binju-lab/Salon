@@ -24,13 +24,15 @@
             {% for field in form if field.type != "CSRFTokenField" %}
                 <div class="field">
                     {{ field.label }}
-                    {% if field.name == 'password' %}
+                    {% if field.name == 'password' and is_login %}
                         <div class="password-wrap">
-                            {{ field(autocomplete='current-password' if is_login else 'new-password') }}
+                            {{ field(autocomplete='current-password') }}
                             <button type="button" class="password-toggle"
                                     data-show="Show" data-hide="Hide"
                                     aria-label="Show password">Show</button>
                         </div>
+                    {% elif field.name in ('password', 'password_confirm') %}
+                        {{ field(autocomplete='new-password') }}
                     {% elif field.name == 'email' %}
                         {{ field(autocomplete='email') }}
                     {% else %}
