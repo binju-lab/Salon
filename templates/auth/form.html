@@ -32,7 +32,10 @@
                                     aria-label="Show password">Show</button>
                         </div>
                     {% elif field.name in ('password', 'password_confirm') %}
-                        {{ field(autocomplete='new-password') }}
+                        {# Rendered by hand so the value survives a rejected submit:
+                           the person should only retype the box that was wrong. #}
+                        <input id="{{ field.id }}" name="{{ field.name }}" type="password"
+                               autocomplete="new-password" value="{{ field.data or '' }}">
                     {% elif field.name == 'email' %}
                         {{ field(autocomplete='email') }}
                     {% else %}
