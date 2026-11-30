@@ -1,20 +1,20 @@
 {% extends "base.html" %}
 {% set code = status or 500 %}
 {% set titles = {
-    '400': 'That request did not make sense',
+    '400': 'That request <span class="hl">did not make sense</span>',
     '403': 'You <span class="hl">cannot</span> open this page',
-    '404': 'Page not found',
-    '405': 'That action is not allowed here',
+    '404': 'Page <span class="hl">not found</span>',
+    '405': 'That action is <span class="hl">not allowed</span> here',
     '409': 'That conflicts with the current state',
     '500': 'Something went wrong'
 } %}
 {% set bodies = {
-    '400': 'Some part of the request was missing or invalid. Go back, check the details and try again.',
+    '400': 'Some part of the request was <span class="hl">missing</span> or <span class="hl">invalid</span>. Go back, check the details and <span class="hl">try again</span>.',
     '403': 'Your account <span class="hl">does not have permission</span> for this action. If you think that is wrong, sign in with the <span class="hl">right account</span>.',
-    '404': 'The page or record you asked for does not exist, or it is no longer available to you.',
-    '405': 'This address does not accept that kind of request. Follow a link or button instead.',
+    '404': 'The page or record you asked for <span class="hl">does not exist</span>, or it is <span class="hl">no longer available</span> to you.',
+    '405': 'This address <span class="hl">does not accept</span> that kind of request. Follow a link or button instead.',
     '409': 'The record changed while you were working on it. Reload the page to see the current state.',
-    '500': 'The server could not complete the request. Nothing was saved. Try again in a moment.'
+    '500': 'The server could not complete the request. <span class="hl">Nothing was saved</span>. Try again in a moment.'
 } %}
 {% block main_class %}container--center{% endblock %}
 {% block title %}{{ code }} · Hair Salon{% endblock %}
