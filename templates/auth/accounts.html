@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Accounts · Hair Salon{% endblock %}
+{% block main_class %}container--tight{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <h1>Accounts</h1>
+    <p class="lede">
+        Manage active status for customers, stylists, and administrators.
+        Deactivated accounts lose access immediately while preserving appointment history.
+    </p>
+</div>
+
+<nav class="subnav" aria-label="Filter accounts by role">
+    <a href="{{ url_for('auth.accounts') }}"
+       {% if not role_filter %}aria-current="page"{% endif %}>All ({{ counts.total }})</a>
+    <a href="{{ url_for('auth.accounts', role='customer') }}"
+       {% if role_filter == 'customer' %}aria-current="page"{% endif %}>Customers ({{ counts.customer }})</a>
+    <a href="{{ url_for('auth.accounts', role='stylist') }}"
+       {% if role_filter == 'stylist' %}aria-current="page"{% endif %}>Stylists ({{ counts.stylist }})</a>
+    <a href="{{ url_for('auth.accounts', role='admin') }}"
+       {% if role_filter == 'admin' %}aria-current="page"{% endif %}>Admins ({{ counts.admin }})</a>
+</nav>
+
+{% if error %}
+<div class="alert alert--error" role="alert">{{ error }}</div>
+{% endif %}
+
+<div class="admin-block">
+    <div class="admin-block__head">
+        <h2>
+            {% if role_filter %}{{ role_filter|capitalize }} accounts{% else %}All accounts{% endif %}
+            <span class="muted">({{ counts.active }} active, {{ counts.inactive }} inactive)</span>
+        </h2>
+        <a class="btn btn--primary btn--sm" href="{{ url_for('auth.create_staff') }}">Create stylist account</a>
+    </div>
+
+    <div class="table-wrap">
+        <table class="grid" data-account-count="{{ accounts|length }}">
+            <thead>
+                <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Upcoming</th>
+                    <th scope="col">Status</th>
+                    <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for account in accounts %}
+                <tr data-user-id="{{ account.id }}"
+                    data-role="{{ account.role }}"
+                    data-active="{{ 'true' if account.is_active else 'false' }}">
+                    <td data-label="Name" class="cell-strong">{{ account.name }}</td>
+                    <td data-label="Email">{{ account.email }}</td>
+                    <td data-label="Role">{{ account.role }}</td>
+                    <td data-label="Upcoming">{{ upcoming_counts[account.id] }}</td>
+                    <td data-label="Status">
+                        {% if account.is_active %}
+                        <span class="badge badge--confirmed">Active</span>
+                        {% else %}
+                        <span class="badge badge--past">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td data-label="Actions" class="is-actions">
+                        <div class="actions">
+                            {% if account.id == current_user.id %}
+                            <span class="muted">Current session</span>
+                            {% else %}
+                            <form method="post" action="{{ url_for('auth.toggle_account', user_id=account.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                {% if role_filter %}
+                                <input type="hidden" name="role" value="{{ role_filter }}">
+                                {% endif %}
+                                {% if account.is_active %}
+                                <button type="submit" class="btn btn--sm btn--danger">Deactivate</button>
+                                {% else %}
+                                <button type="submit" class="btn btn--sm">Reactivate</button>
+                                {% endif %}
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6">No accounts match this filter.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,5 +1,6 @@
 """Request-level checks for Role B's account and access rules."""
 
+from datetime import datetime, timedelta
 from html.parser import HTMLParser
 import unittest
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -10,7 +11,7 @@ from sqlalchemy import select
 
 from app import create_app
 from auth import require_appointment_access, roles_required
-from models import Appointment, User, db
+from models import Appointment, Service, User, Workstation, db
 
 
 DEMO_PASSWORD = "CourseTestOnly!42"
@@ -301,3 +302,254 @@ class AuthenticationTests(unittest.TestCase):
                 else:
                     self.assertEqual(location.path, "/")
                     self.assertNotIn("evil.example", response.headers["Location"])
+
+    def _add_booking_record(self, customer_id, stylist_id, *, starts_at, status="confirmed"):
+        with self.app.app_context():
+            service = Service(
+                name="Cut",
+                description="Standard cut",
+                price_minor=2500,
+                duration_minutes=30,
+                required_workstation_type="chair",
+            )
+            workstation = Workstation(label="Chair 1", workstation_type="chair")
+            db.session.add_all([service, workstation])
+            db.session.flush()
+            appointment = Appointment(
+                customer_id=customer_id,
+                stylist_id=stylist_id,
+                service_id=service.id,
+                workstation_id=workstation.id,
+                starts_at=starts_at,
+                ends_at=starts_at + timedelta(minutes=30),
+                agreed_price_minor=2500,
+                status=status,
+            )
+            db.session.add(appointment)
+            db.session.commit()
+            return appointment.id
+
+    def test_only_admin_can_view_and_filter_accounts(self):
+        _, customer_email = self._add_user("Customer One", "customer")
+        _, stylist_email = self._add_user("Stylist One", "stylist")
+        _, admin_email = self._add_user("Admin One", "admin")
+
+        self.assertEqual(self.client.get("/auth/accounts").status_code, 302)
+        anon_json = self.client.get("/auth/accounts", headers={"Accept": "application/json"})
+        self.assertEqual(anon_json.status_code, 401)
+        self.assertEqual(anon_json.get_json()["error"], "AUTH_REQUIRED")
+
+        for non_admin_email in (customer_email, stylist_email):
+            with self.subTest(email=non_admin_email):
+                self.client = self.app.test_client()
+                self.assertEqual(self._login(non_admin_email).status_code, 302)
+                self.assertEqual(self.client.get("/auth/accounts").status_code, 403)
+                denied_json = self.client.get("/auth/accounts", headers={"Accept": "application/json"})
+                self.assertEqual(denied_json.status_code, 403)
+                self.assertEqual(denied_json.get_json()["error"], "FORBIDDEN")
+
+        self.client = self.app.test_client()
+        self.assertEqual(self._login(admin_email).status_code, 302)
+        html_page = self.client.get("/auth/accounts")
+        self.assertEqual(html_page.status_code, 200)
+        body = html_page.get_data(as_text=True)
+        self.assertIn(customer_email, body)
+        self.assertIn(stylist_email, body)
+        self.assertIn(admin_email, body)
+
+        stylists_only = self.client.get(
+            "/auth/accounts?role=stylist", headers={"Accept": "application/json"}
+        )
+        self.assertEqual(stylists_only.status_code, 200)
+        payload = stylists_only.get_json()
+        self.assertEqual(payload["role"], "stylist")
+        self.assertEqual(len(payload["accounts"]), 1)
+        self.assertEqual(payload["accounts"][0]["email"], stylist_email)
+        self.assertNotIn("password_hash", payload["accounts"][0])
+        self.assertNotIn("password", payload["accounts"][0])
+
+        bad_html = self.client.get("/auth/accounts?role=owner")
+        self.assertEqual(bad_html.status_code, 400)
+        bad_json = self.client.get(
+            "/auth/accounts?role=owner", headers={"Accept": "application/json"}
+        )
+        self.assertEqual(bad_json.status_code, 400)
+        self.assertEqual(bad_json.get_json()["error"], "VALIDATION_FAILED")
+
+    def test_admin_can_deactivate_and_reactivate_customer_preserving_history(self):
+        customer_id, customer_email = self._add_user("Booked Customer", "customer")
+        stylist_id, _ = self._add_user("Assigned Stylist", "stylist")
+        _, admin_email = self._add_user("Admin User", "admin")
+        appointment_id = self._add_booking_record(
+            customer_id,
+            stylist_id,
+            starts_at=datetime.now().replace(second=0, microsecond=0) - timedelta(days=1),
+            status="completed",
+        )
+
+        # Customer signs in on a separate client session.
+        customer_client = self.app.test_client()
+        login_page = customer_client.get("/auth/login")
+        login_parser = CsrfFieldParser()
+        login_parser.feed(login_page.get_data(as_text=True))
+        self.assertEqual(
+            customer_client.post(
+                "/auth/login",
+                data={"csrf_token": login_parser.token, "email": customer_email, "password": DEMO_PASSWORD},
+            ).status_code,
+            302,
+        )
+        self.assertEqual(customer_client.get("/_test/session").status_code, 200)
+
+        # Admin deactivates customer through the web form.
+        self.assertEqual(self._login(admin_email).status_code, 302)
+        deactivated = self._post_form(
+            f"/auth/accounts/{customer_id}/toggle",
+            form_path="/auth/accounts?role=customer",
+            role="customer",
+        )
+        self.assertEqual(deactivated.status_code, 303)
+        self.assertEqual(deactivated.headers["Location"], "/auth/accounts?role=customer")
+
+        # Existing customer session is revoked immediately and appointment history remains intact.
+        self.assertEqual(customer_client.get("/_test/session").status_code, 302)
+        with self.app.app_context():
+            self.assertFalse(db.session.get(User, customer_id).is_active)
+            saved_appt = db.session.get(Appointment, appointment_id)
+            self.assertIsNotNone(saved_appt)
+            self.assertEqual(saved_appt.customer_id, customer_id)
+
+        # Reactivating restores login ability.
+        reactivated = self._post_form(
+            f"/auth/accounts/{customer_id}/toggle",
+            form_path="/auth/accounts",
+        )
+        self.assertEqual(reactivated.status_code, 303)
+        self.assertEqual(reactivated.headers["Location"], "/auth/accounts")
+        with self.app.app_context():
+            self.assertTrue(db.session.get(User, customer_id).is_active)
+
+        self.client = self.app.test_client()
+        self.assertEqual(self._login(customer_email).status_code, 302)
+        self.assertEqual(self.client.get("/_test/session").status_code, 200)
+
+    def test_admin_cannot_deactivate_own_account(self):
+        admin_id, admin_email = self._add_user("Self Admin", "admin")
+        self.assertEqual(self._login(admin_email).status_code, 302)
+
+        html_attempt = self._post_form(
+            f"/auth/accounts/{admin_id}/toggle",
+            form_path="/auth/accounts",
+        )
+        self.assertEqual(html_attempt.status_code, 409)
+        self.assertIn("cannot deactivate your own admin account", html_attempt.get_data(as_text=True))
+
+        page = self.client.get("/auth/accounts")
+        parser = CsrfFieldParser()
+        parser.feed(page.get_data(as_text=True))
+        json_attempt = self.client.post(
+            f"/auth/accounts/{admin_id}/toggle",
+            headers={"Accept": "application/json", "X-CSRFToken": parser.token},
+        )
+        self.assertEqual(json_attempt.status_code, 409)
+        self.assertEqual(json_attempt.get_json()["error"], "INVALID_STATE")
+        with self.app.app_context():
+            self.assertTrue(db.session.get(User, admin_id).is_active)
+
+    def test_deactivating_stylist_with_future_confirmed_appointment_is_blocked(self):
+        customer_id, _ = self._add_user("Future Customer", "customer")
+        stylist_id, _ = self._add_user("Busy Stylist", "stylist")
+        _, admin_email = self._add_user("Guard Admin", "admin")
+        future_id = self._add_booking_record(
+            customer_id,
+            stylist_id,
+            starts_at=datetime.now().replace(second=0, microsecond=0) + timedelta(days=2),
+            status="confirmed",
+        )
+
+        self.assertEqual(self._login(admin_email).status_code, 302)
+        html_blocked = self._post_form(
+            f"/auth/accounts/{stylist_id}/toggle",
+            form_path="/auth/accounts",
+        )
+        self.assertEqual(html_blocked.status_code, 409)
+        self.assertIn(f"#{future_id}", html_blocked.get_data(as_text=True))
+
+        page = self.client.get("/auth/accounts")
+        parser = CsrfFieldParser()
+        parser.feed(page.get_data(as_text=True))
+        json_blocked = self.client.post(
+            f"/auth/accounts/{stylist_id}/toggle",
+            headers={"Accept": "application/json", "X-CSRFToken": parser.token},
+        )
+        self.assertEqual(json_blocked.status_code, 409)
+        payload = json_blocked.get_json()
+        self.assertEqual(payload["error"], "AFFECTED_APPOINTMENTS")
+        self.assertEqual(payload["affected_appointment_ids"], [future_id])
+        self.assertEqual(payload["count"], 1)
+        with self.app.app_context():
+            self.assertTrue(db.session.get(User, stylist_id).is_active)
+
+        # Once the future booking is cancelled, deactivation succeeds.
+        with self.app.app_context():
+            db.session.get(Appointment, future_id).status = "cancelled"
+            db.session.commit()
+
+        allowed = self._post_form(
+            f"/auth/accounts/{stylist_id}/toggle",
+            form_path="/auth/accounts",
+        )
+        self.assertEqual(allowed.status_code, 303)
+        with self.app.app_context():
+            self.assertFalse(db.session.get(User, stylist_id).is_active)
+
+    def test_toggle_account_enforces_csrf_method_role_and_not_found(self):
+        target_id, customer_email = self._add_user("Target Customer", "customer")
+        _, admin_email = self._add_user("Check Admin", "admin")
+
+        self.assertEqual(self._login(customer_email).status_code, 302)
+        self.assertEqual(
+            self._post_form(f"/auth/accounts/{target_id}/toggle", form_path="/").status_code,
+            403,
+        )
+
+        self.client = self.app.test_client()
+        self.assertEqual(self._login(admin_email).status_code, 302)
+        self.assertEqual(self.client.get(f"/auth/accounts/{target_id}/toggle").status_code, 405)
+
+        no_csrf = self.client.post(
+            f"/auth/accounts/{target_id}/toggle",
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(no_csrf.status_code, 400)
+        self.assertEqual(no_csrf.get_json()["error"], "CSRF_FAILED")
+
+        page = self.client.get("/auth/accounts")
+        parser = CsrfFieldParser()
+        parser.feed(page.get_data(as_text=True))
+        missing = self.client.post(
+            "/auth/accounts/99999/toggle",
+            headers={"Accept": "application/json", "X-CSRFToken": parser.token},
+        )
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(missing.get_json()["error"], "NOT_FOUND")
+
+    def test_accounts_json_toggle_returns_safe_payload_without_password_hash(self):
+        target_id, target_email = self._add_user("Json Target", "customer")
+        _, admin_email = self._add_user("Json Admin", "admin")
+        self.assertEqual(self._login(admin_email).status_code, 302)
+
+        page = self.client.get("/auth/accounts")
+        parser = CsrfFieldParser()
+        parser.feed(page.get_data(as_text=True))
+        response = self.client.post(
+            f"/auth/accounts/{target_id}/toggle",
+            headers={"Accept": "application/json", "X-CSRFToken": parser.token},
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload["id"], target_id)
+        self.assertEqual(payload["email"], target_email)
+        self.assertFalse(payload["is_active"])
+        self.assertNotIn("password_hash", payload)
+        self.assertNotIn("password", payload)

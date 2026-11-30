@@ -1,16 +1,19 @@
+from datetime import datetime
 from functools import wraps
 from urllib.parse import unquote, urlsplit
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from flask_wtf import FlaskForm
 from sqlalchemy.exc import IntegrityError
 from wtforms import EmailField, PasswordField, StringField
 from wtforms.validators import DataRequired, Email, EqualTo, Length
 
-from models import User, db
+from models import Appointment, User, db
+from responses import json_error, wants_json
 
 auth = Blueprint("auth", __name__, url_prefix="/auth")
+VALID_ACCOUNT_ROLES = ("customer", "stylist", "admin")
 
 
 def _normalize_email(value):
@@ -173,3 +176,166 @@ def create_staff():
         title="Create stylist account",
         is_staff_creation=True,
     )
+
+
+def _current_time():
+    return datetime.now().replace(second=0, microsecond=0)
+
+
+def _future_confirmed_stylist_appointment_ids(stylist_id, now=None):
+    cutoff = now or _current_time()
+    return db.session.scalars(
+        db.select(Appointment.id)
+        .where(
+            Appointment.stylist_id == stylist_id,
+            Appointment.status == "confirmed",
+            Appointment.starts_at > cutoff,
+        )
+        .order_by(Appointment.id)
+    ).all()
+
+
+def _upcoming_counts_by_user(users, now=None):
+    cutoff = now or _current_time()
+    counts = {user.id: 0 for user in users}
+    rows = db.session.execute(
+        db.select(Appointment.customer_id, Appointment.stylist_id).where(
+            Appointment.status == "confirmed",
+            Appointment.starts_at > cutoff,
+        )
+    ).all()
+    for customer_id, stylist_id in rows:
+        if customer_id in counts:
+            counts[customer_id] += 1
+        if stylist_id in counts and stylist_id != customer_id:
+            counts[stylist_id] += 1
+    return counts
+
+
+def _account_payload(user, upcoming_count):
+    return {
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "role": user.role,
+        "is_active": user.is_active,
+        "upcoming_appointments": upcoming_count,
+    }
+
+
+def _render_accounts_page(role_filter=None, *, error=None, status=200):
+    all_users = db.session.scalars(
+        db.select(User).order_by(User.role, User.id)
+    ).all()
+    filtered_users = (
+        [user for user in all_users if user.role == role_filter]
+        if role_filter
+        else all_users
+    )
+    upcoming_counts = _upcoming_counts_by_user(filtered_users)
+    counts = {
+        "total": len(all_users),
+        "active": sum(1 for user in all_users if user.is_active),
+        "inactive": sum(1 for user in all_users if not user.is_active),
+        "customer": sum(1 for user in all_users if user.role == "customer"),
+        "stylist": sum(1 for user in all_users if user.role == "stylist"),
+        "admin": sum(1 for user in all_users if user.role == "admin"),
+    }
+    return (
+        render_template(
+            "auth/accounts.html",
+            accounts=filtered_users,
+            upcoming_counts=upcoming_counts,
+            counts=counts,
+            role_filter=role_filter,
+            error=error,
+        ),
+        status,
+    )
+
+
+@auth.get("/accounts")
+@roles_required("admin")
+def accounts():
+    role_filter = (request.args.get("role") or "").strip() or None
+    if role_filter is not None and role_filter not in VALID_ACCOUNT_ROLES:
+        if wants_json():
+            return json_error(
+                "VALIDATION_FAILED",
+                "Role filter must be one of customer, stylist, or admin.",
+                400,
+                fields={"role": "must be customer, stylist, or admin"},
+            )
+        return _render_accounts_page(
+            error="Invalid role filter. Choose all, customer, stylist, or admin.",
+            status=400,
+        )
+
+    if wants_json():
+        query = db.select(User).order_by(User.role, User.id)
+        if role_filter:
+            query = query.where(User.role == role_filter)
+        users = db.session.scalars(query).all()
+        upcoming_counts = _upcoming_counts_by_user(users)
+        return jsonify({
+            "role": role_filter,
+            "accounts": [
+                _account_payload(user, upcoming_counts[user.id]) for user in users
+            ],
+        })
+
+    return _render_accounts_page(role_filter)
+
+
+@auth.post("/accounts/<int:user_id>/toggle")
+@roles_required("admin")
+def toggle_account(user_id):
+    role_filter = (request.form.get("role") or request.args.get("role") or "").strip() or None
+    if role_filter not in VALID_ACCOUNT_ROLES:
+        role_filter = None
+
+    user = db.session.get(User, user_id)
+    if user is None:
+        if wants_json():
+            return json_error("NOT_FOUND", "Account not found.", 404)
+        abort(404)
+
+    if user.id == current_user.id:
+        message = "You cannot deactivate your own admin account."
+        if wants_json():
+            return json_error("INVALID_STATE", message, 409)
+        return _render_accounts_page(role_filter, error=message, status=409)
+
+    if user.is_active and user.role == "stylist":
+        affected_ids = _future_confirmed_stylist_appointment_ids(user.id)
+        if affected_ids:
+            id_list = ", ".join(f"#{appointment_id}" for appointment_id in affected_ids)
+            message = (
+                f"Cannot deactivate {user.name} while future confirmed "
+                f"appointment(s) exist ({id_list}). Cancel or reschedule them first."
+            )
+            if wants_json():
+                return json_error(
+                    "AFFECTED_APPOINTMENTS",
+                    message,
+                    409,
+                    affected_appointment_ids=affected_ids,
+                    count=len(affected_ids),
+                )
+            return _render_accounts_page(role_filter, error=message, status=409)
+
+    user.is_active = not user.is_active
+    db.session.commit()
+
+    if wants_json():
+        upcoming = _upcoming_counts_by_user([user])[user.id]
+        return jsonify(_account_payload(user, upcoming))
+
+    state_label = "reactivated" if user.is_active else "deactivated"
+    flash(f"Account for {user.name} ({user.email}) has been {state_label}.", "ok")
+    destination = (
+        url_for("auth.accounts", role=role_filter)
+        if role_filter
+        else url_for("auth.accounts")
+    )
+    return redirect(destination, code=303)

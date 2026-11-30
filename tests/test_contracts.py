@@ -476,6 +476,7 @@ class SeedPreservationTests(unittest.TestCase):
                 self.assertNotIn('href="/staff/schedule"', body)
                 self.assertNotIn('href="/admin/services"', body)
                 self.assertNotIn('href="/admin/overview"', body)
+                self.assertNotIn('href="/auth/accounts"', body)
                 self.assertNotIn('href="/auth/staff"', body)
 
             customer_client, response = self._login_as(app, "customer1@example.com", DEFAULT_DEMO_PASSWORD)
@@ -491,6 +492,7 @@ class SeedPreservationTests(unittest.TestCase):
                 self.assertNotIn('href="/staff/schedule"', body)
                 self.assertNotIn('href="/admin/services"', body)
                 self.assertNotIn('href="/admin/overview"', body)
+                self.assertNotIn('href="/auth/accounts"', body)
                 self.assertNotIn('href="/auth/staff"', body)
 
             stylist_client, response = self._login_as(app, "stylist1@example.com", DEFAULT_DEMO_PASSWORD)
@@ -501,6 +503,7 @@ class SeedPreservationTests(unittest.TestCase):
             self.assertNotIn('href="/my-appointments"', stylist_home)
             self.assertNotIn('href="/admin/services"', stylist_home)
             self.assertNotIn('href="/admin/overview"', stylist_home)
+            self.assertNotIn('href="/auth/accounts"', stylist_home)
             self.assertNotIn('href="/auth/staff"', stylist_home)
             stylist_schedule = stylist_client.get("/staff/schedule")
             self.assertEqual(stylist_schedule.status_code, 200)
@@ -512,6 +515,7 @@ class SeedPreservationTests(unittest.TestCase):
             self.assertIn('href="/services"', admin_html)
             self.assertIn('href="/admin/services"', admin_html)
             self.assertIn('href="/admin/overview"', admin_html)
+            self.assertIn('href="/auth/accounts"', admin_html)
             self.assertIn('href="/auth/staff"', admin_html)
             self.assertNotIn('href="/my-appointments"', admin_html)
             self.assertNotIn('href="/staff/schedule"', admin_html)
