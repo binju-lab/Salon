@@ -37,6 +37,7 @@
         var tone = form.dataset.confirmTone;
         confirmButton.className = tone === "danger" ? "btn btn--danger"
             : tone === "ok" ? "btn btn--ok"
+            : tone === "primary" ? "btn btn--primary"
             : defaults.className;
     }
 

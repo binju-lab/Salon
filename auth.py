@@ -181,8 +181,12 @@ def register():
     form = RegisterForm()
     if form.validate_on_submit():
         if _save_account(form, "customer"):
-            flash("Account created. You can now sign in.", "ok")
-            return redirect(url_for("auth.login"))
+            # Sign the new customer straight in: the next step is a booking.
+            user = db.session.scalar(db.select(User).where(User.email == form.email.data))
+            session.clear()
+            login_user(user)
+            flash("Your account is ready. Book your first appointment below.", "ok")
+            return redirect(url_for("customer.my_appointments"))
     elif request.method == "POST" and form.password_confirm.errors:
         # Keep the first password, empty the box that has to be typed again.
         form.password_confirm.data = ""

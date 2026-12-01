@@ -586,7 +586,8 @@ class SeedPreservationTests(unittest.TestCase):
             self.assertEqual(registered.status_code, 200)
             reg_done_html = registered.get_data(as_text=True)
             self.assertIn('class="alert alert--ok"', reg_done_html)
-            self.assertIn("Account created. You can now sign in.", reg_done_html)
+            self.assertIn("Your account is ready. Book your first appointment below.", reg_done_html)
+            self.assertIn("<h1>My appointments</h1>", reg_done_html)
             self.assertNotIn('class="auth-error"', reg_done_html)
 
             _, bad_login = self._login_as(app, "customer1@example.com", "WrongPassword!99")

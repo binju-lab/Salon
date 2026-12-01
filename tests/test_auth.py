@@ -99,6 +99,9 @@ class AuthenticationTests(unittest.TestCase):
             password=DEMO_PASSWORD, password_confirm=DEMO_PASSWORD, role="admin",
         )
         self.assertEqual(registration.status_code, 302)
+        self.assertEqual(urlsplit(registration.headers["Location"]).path, "/my-appointments")
+        # Creating an account signs the customer in straight away.
+        self.assertEqual(self.client.get("/_test/session").get_json(), {"role": "customer"})
         with self.app.app_context():
             user = db.session.scalars(select(User)).one()
             self.assertEqual(user.email, email)
@@ -106,6 +109,8 @@ class AuthenticationTests(unittest.TestCase):
             self.assertNotEqual(user.password_hash, DEMO_PASSWORD)
             self.assertTrue(user.check_password(DEMO_PASSWORD))
 
+        # Registration already signed this customer in, so sign out first.
+        self.assertEqual(self._post_form("/auth/logout", form_path="/").status_code, 302)
         self.assertEqual(self._login(email, "wrong-password").status_code, 200)
         self.assertEqual(self.client.get("/_test/session").status_code, 302)
         self.assertEqual(self._login(email).status_code, 302)
