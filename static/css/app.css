@@ -2508,6 +2508,26 @@ body.modal-open {
     font-size: 1.4rem;
 }
 
+/* The active / inactive note reads at heading size, numbers in accent red. */
+.accounts-summary {
+    font-size: inherit;
+    font-weight: inherit;
+    color: var(--ink-soft);
+}
+
+/* Success note sits on the heading line, so it stays one compact line high. */
+.accounts-flash {
+    margin: 0;
+    padding: .35rem .95rem;
+    border: 1px solid #bfe3cd;
+    border-radius: 999px;
+    background: var(--ok-soft);
+    color: #14532d;
+    font-size: 1rem;
+    font-style: normal;
+    white-space: nowrap;
+}
+
 /* A stylist's services sit in one centred row of chips. */
 .is-services {
     display: flex;

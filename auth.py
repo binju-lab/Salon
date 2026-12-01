@@ -360,8 +360,9 @@ def _render_accounts_page(role_filter=None, *, error=None, status=200):
     upcoming_counts = _upcoming_counts_by_user(filtered_users)
     counts = {
         "total": len(all_users),
-        "active": sum(1 for user in all_users if user.is_active),
-        "inactive": sum(1 for user in all_users if not user.is_active),
+        # Active / inactive follow the current filter, not the whole table.
+        "active": sum(1 for user in filtered_users if user.is_active),
+        "inactive": sum(1 for user in filtered_users if not user.is_active),
         "customer": sum(1 for user in all_users if user.role == "customer"),
         "stylist": sum(1 for user in all_users if user.role == "stylist"),
         "admin": sum(1 for user in all_users if user.role == "admin"),

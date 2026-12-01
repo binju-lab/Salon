@@ -21,7 +21,7 @@
             <tbody>
                 {% for workstation in workstations %}
                 <tr data-id="{{ workstation.id }}">
-                    <td>#{{ workstation.id }}</td>
+                    <td># {{ "%02d" % workstation.id }}</td>
                     <td>{{ workstation.label }}</td>
                     <td>
                         {% if workstation.is_active %}
