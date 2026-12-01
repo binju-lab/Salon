@@ -80,7 +80,7 @@ class EndToEndIntegrationTests(unittest.TestCase):
         return client, response
 
     def test_full_new_customer_journey_register_book_reschedule_and_cancel(self):
-        # 1. Public registration with password confirmation -> green flash on login.
+        # 1. Public registration with password confirmation -> signed in, on My appointments.
         client = self.app.test_client()
         reg_token = self._csrf_token(client, "/auth/register")
         reg = client.post(
@@ -95,7 +95,11 @@ class EndToEndIntegrationTests(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(reg.status_code, 200)
-        self.assertIn("Account created. You can now sign in.", reg.get_data(as_text=True))
+        self.assertIn("Congratulation ! Your account is ready", reg.get_data(as_text=True))
+        self.assertIn("<h1>My appointments</h1>", reg.get_data(as_text=True))
+
+        # Registration signed the customer in, so leave before signing in again.
+        client.post("/auth/logout", data={"csrf_token": self._csrf_token(client, "/")})
 
         # 2. Sign in and browse public catalogue + service detail.
         login_token = self._csrf_token(client, "/auth/login")
@@ -320,6 +324,7 @@ class EndToEndIntegrationTests(unittest.TestCase):
                 "name": "Lifecycle Stylist",
                 "email": "lifecycle.stylist@example.com",
                 "password": DEFAULT_DEMO_PASSWORD,
+                "password_confirm": DEFAULT_DEMO_PASSWORD,
             },
         )
         self.assertEqual(created_staff.status_code, 302)
