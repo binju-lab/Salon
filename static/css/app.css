@@ -2548,16 +2548,18 @@ body.modal-open {
 }
 
 /* Cards used by the stylist day view. */
-/* Three cards fill the page width; the grid adds or drops a column as it must. */
+/* Cards keep their own width; the free space becomes larger gaps. */
 .schedule-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-    align-items: start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
     gap: 1.2rem;
 }
 
 .schedule-card {
-    width: auto;
+    flex: 0 0 auto;
+    width: fit-content;
     max-width: 100%;
     min-width: 0;
 }
