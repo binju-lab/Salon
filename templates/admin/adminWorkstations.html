@@ -12,8 +12,8 @@
         <table class="grid">
             <thead>
                 <tr>
-                    <th scope="col">Chair</th>
-                    <th scope="col">Type</th>
+                    <th scope="col">Workstation id</th>
+                    <th scope="col">Name</th>
                     <th scope="col">Status</th>
                     <th scope="col">Actions</th>
                 </tr>
@@ -21,8 +21,8 @@
             <tbody>
                 {% for workstation in workstations %}
                 <tr data-id="{{ workstation.id }}">
-                    <td>#{{ workstation.id }} {{ workstation.label }}</td>
-                    <td>{{ workstation.workstation_type }}</td>
+                    <td>#{{ workstation.id }}</td>
+                    <td>{{ workstation.label }}</td>
                     <td>
                         {% if workstation.is_active %}
                         <span class="badge badge--confirmed">Active</span>

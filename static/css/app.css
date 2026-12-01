@@ -2508,11 +2508,21 @@ body.modal-open {
     font-size: 1.4rem;
 }
 
-/* A stylist's services sit in one cell, one chip each. */
+/* A stylist's services sit in one centred row of chips. */
 .is-services {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     gap: .4rem;
+}
+
+/* The remove cross belongs to edit mode only. */
+.service-chip__remove {
+    display: none;
+}
+
+tr.is-editing .service-chip__remove {
+    display: inline-flex;
 }
 
 .service-chip {
