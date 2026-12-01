@@ -33,7 +33,7 @@
     <div class="admin-block__head">
         <h2>
             {% if role_filter %}{{ role_filter|capitalize }} accounts{% else %}All accounts{% endif %}
-            <span class="accounts-summary">(<span class="hl">{{ counts.active }}</span> active, <span class="hl">{{ counts.inactive }}</span> inactive)</span>
+            <span class="accounts-summary">— <span class="hl">{{ counts.active }}</span> active, <span class="hl">{{ counts.inactive }}</span> inactive</span>
         </h2>
         {% for category, message in get_flashed_messages(with_categories=True) %}
         <p class="accounts-flash" role="status">{{ message }}</p>
