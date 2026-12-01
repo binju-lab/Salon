@@ -2195,7 +2195,7 @@ body.modal-open {
 .error-page h1::after,
 .error-page p::after {
     /* Toggle: "none" hides every label, "block" shows them again. */
-    display: block;
+    display: none;
     position: absolute;
     z-index: 90;
     padding: .12rem .4rem;
