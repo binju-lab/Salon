@@ -16,19 +16,5 @@
     <div>
         {% block main_service %}{% endblock %}
     </div>
-
-    <aside class="card card--pad">
-        <h2 class="side-title">Your account</h2>
-        <dl class="facts">
-            <dt>Name</dt>
-            <dd>{{ user.name }}</dd>
-
-            <dt>Role</dt>
-            <dd>{{ user.role }}</dd>
-
-            <dt>User</dt>
-            <dd>#{{ user.id }}</dd>
-        </dl>
-    </aside>
 </div>
 {% endblock %}

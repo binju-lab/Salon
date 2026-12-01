@@ -2572,9 +2572,35 @@ body.modal-open {
     font-size: 1.1rem;
 }
 
+/* Service name in the same gold the shop front uses. */
 .schedule-card h3 {
     margin: 0;
     font-size: 1.5rem;
+    color: #b8860b;
+}
+
+/* One row: the button, the day, then the tally. */
+.schedule-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem 1.2rem;
+    margin-bottom: 1.4rem;
+}
+
+.schedule-head h2 {
+    margin: 0;
+}
+
+.schedule-count {
+    margin: 0;
+    color: var(--muted);
+    font-size: 1.1rem;
+}
+
+.schedule-count__left {
+    color: var(--accent);
+    font-weight: 700;
 }
 
 .schedule-card .actions {

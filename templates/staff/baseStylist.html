@@ -1,11 +1,6 @@
 {#  Role D: Ruizhe Zheng 24107708 — stylist shell #}
 {% extends "staff/baseSA.html" %}
 
-{% block nav %}
-<nav class="subnav" aria-label="Stylist sections">
-    <a href="{{ url_for('staff.stylist_day') }}" {% if request.endpoint == 'staff.stylist_day' %}aria-current="page"{% endif %}>Daily schedule</a>
-</nav>
-{% endblock %}
 
 {% block main_service %}
 {% block stylist_service %}
