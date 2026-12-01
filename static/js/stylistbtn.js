@@ -8,16 +8,55 @@ const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 // the document when the day is empty and the grid is not rendered at all.
 const listScheduleDay = document.querySelector(".schedule-grid") || document;
 
+// The complete action asks first, in the site dialog.
+const staffDialog = document.querySelector("[data-staff-dialog]");
+const staffSummary = document.querySelector("[data-staff-summary]");
+let pendingAction = null;
+
+function openStaffDialog(button) {
+    pendingAction = { id: Number(button.dataset.id), action: button.dataset.action };
+    if (staffSummary) staffSummary.textContent = button.dataset.summary || "";
+    staffDialog.hidden = false;
+    document.body.classList.add("modal-open");
+    staffDialog.querySelector("[data-staff-back]").focus();
+}
+
+function closeStaffDialog() {
+    pendingAction = null;
+    staffDialog.hidden = true;
+    document.body.classList.remove("modal-open");
+}
+
+if (staffDialog) {
+    staffDialog.querySelector("[data-staff-back]").addEventListener("click", closeStaffDialog);
+    staffDialog.querySelector("[data-staff-submit]").addEventListener("click", () => {
+        const job = pendingAction;
+        closeStaffDialog();
+        if (job) runAction(job.id, job.action);
+    });
+    staffDialog.addEventListener("click", (event) => {
+        if (event.target === staffDialog) closeStaffDialog();
+    });
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !staffDialog.hidden) closeStaffDialog();
+    });
+}
+
+function runAction(id, action) {
+    if (action === "complete") completeAppt(id);
+    else if (action === "cancel") cancelAppt(id);
+    else if (action === "noshow") noshowAppt(id);
+}
+
 listScheduleDay.addEventListener("click", (event) => {
     const btn = event.target.closest("button");
     if (!btn || !listScheduleDay.contains(btn)) return;
 
-    const id = Number(btn.dataset.id);
-    const action = btn.dataset.action;
-
-    if (action === "complete") completeAppt(id);
-    else if (action === "cancel") cancelAppt(id);
-    else if (action === "noshow") noshowAppt(id);
+    if (btn.dataset.needsConfirm !== undefined && staffDialog) {
+        openStaffDialog(btn);
+        return;
+    }
+    runAction(Number(btn.dataset.id), btn.dataset.action);
 });
 
 async function completeAppt(apptId) {
