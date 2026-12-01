@@ -16,7 +16,7 @@
         <article class="card card--pad schedule-card" data-id="{{ appointment.id }}">
             <div class="admin-block__head">
                 <h3>{{ appointment.service.name }}</h3>
-                <span class="badge badge--{{ appointment.status }}">{{ appointment.status|capitalize }}</span>
+                <span class="badge badge--{{ appointment.status }}">{{ "Overdue" if appointment.status == "no_show" else appointment.status|capitalize }}</span>
             </div>
 
             <dl class="facts">
@@ -38,7 +38,7 @@
                         data-needs-confirm
                         data-summary="{{ appointment.service.name }} with {{ appointment.customer.name }}, {{ appointment.starts_at.strftime('%H:%M') }} – {{ appointment.ends_at.strftime('%H:%M') }}">Complete</button>
                 <button type="button" class="btn btn--sm btn--ghost" data-action="cancel" data-id="{{ appointment.id }}">Cancel</button>
-                <button type="button" class="btn btn--sm btn--ghost" data-action="noshow" data-id="{{ appointment.id }}">No show</button>
+                <button type="button" class="btn btn--sm btn--ghost" data-action="noshow" data-id="{{ appointment.id }}">Overdue</button>
             </div>
         </article>
         {% endfor %}
