@@ -12,7 +12,8 @@
         <table class="grid">
             <thead>
                 <tr>
-                    <th scope="col">Stylist</th>
+                    <th scope="col">Stylist id</th>
+                    <th scope="col">Name</th>
                     <th scope="col">From</th>
                     <th scope="col">To</th>
                     <th scope="col">Reason</th>
@@ -22,7 +23,8 @@
             <tbody>
                 {% for item in unavailabilities %}
                 <tr data-id="{{ item.id }}">
-                    <td>#{{ item.stylist_id }} {{ item.stylist.name }}</td>
+                    <td>#{{ item.stylist_id }}</td>
+                    <td>{{ item.stylist.name }}</td>
                     <td>{{ item.starts_at.strftime("%a %d %b, %H:%M") }}</td>
                     <td>{{ item.ends_at.strftime("%a %d %b, %H:%M") }}</td>
                     <td>{{ item.reason }}</td>
@@ -35,7 +37,7 @@
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="5">Nothing blocked.</td>
+                    <td colspan="6">Nothing blocked.</td>
                 </tr>
                 {% endfor %}
             </tbody>
