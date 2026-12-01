@@ -6,7 +6,6 @@
 {% set done = scheduleDay|selectattr("status", "equalto", "completed")|list|length if scheduleDay else 0 %}
 <div class="admin-block">
     <div class="schedule-head">
-        <a class="btn btn--primary btn--sm" href="{{ url_for('staff.stylist_day') }}">Daily schedule</a>
         <h2>Today</h2>
         <p class="schedule-count">{{ done }} / {{ total }} appointments, <span class="schedule-count__left">{{ total - done }}</span> remains</p>
     </div>
