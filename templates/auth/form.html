@@ -76,6 +76,44 @@
     </div>
 </div>
 
+{% if deactivated_account %}
+<div class="modal" data-deactivated-dialog>
+    <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="deactivated-heading">
+        <h2 id="deactivated-heading"><span class="hl">Deactivated</span> account !</h2>
+        <p class="modal__summary">{{ deactivated_account.name }} · {{ deactivated_account.email }}</p>
+        <p class="modal__note">
+            Your account has been <span class="hl">deactivated</span> due to
+            <span class="hl">malicious operations</span> and can only be used normally
+            after it is reactivated. Your personal data <span class="hl">will be saved</span>
+            during the ban period.
+        </p>
+        <div class="modal__actions">
+            <button type="button" class="btn btn--primary" data-deactivated-close>I understand</button>
+        </div>
+    </div>
+</div>
+<script>
+/* Shown straight away: the sign-in was refused, but not because of the password. */
+(function () {
+    var dialog = document.querySelector("[data-deactivated-dialog]");
+    if (!dialog) { return; }
+    document.body.classList.add("modal-open");
+    var close = dialog.querySelector("[data-deactivated-close]");
+    close.focus();
+    close.addEventListener("click", function () {
+        dialog.hidden = true;
+        document.body.classList.remove("modal-open");
+    });
+    dialog.addEventListener("click", function (event) {
+        if (event.target === dialog) {
+            dialog.hidden = true;
+            document.body.classList.remove("modal-open");
+        }
+    });
+}());
+</script>
+{% endif %}
+
 {% if not is_login and not is_staff_creation %}
 <div class="modal" data-confirm-dialog hidden>
     <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="register-heading">

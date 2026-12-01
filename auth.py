@@ -185,7 +185,7 @@ def register():
             user = db.session.scalar(db.select(User).where(User.email == form.email.data))
             session.clear()
             login_user(user)
-            flash("Your account is ready. Book your first appointment below.", "ok")
+            flash("Congratulation ! Your account is ready, you can see your appointments below.", "ok")
             return redirect(url_for("customer.my_appointments"))
     elif request.method == "POST" and form.password_confirm.errors:
         # Keep the first password, empty the box that has to be typed again.
@@ -272,7 +272,23 @@ def login():
             return response
 
         user = db.session.scalar(db.select(User).where(User.email == form.email.data))
-        if user is not None and user.is_active and user.check_password(form.password.data):
+        if user is not None and user.check_password(form.password.data):
+            if not user.is_active:
+                # The password is right, so do not pretend it was wrong.
+                limiter.clear(key)
+                message = "This account has been deactivated by the salon administrator."
+                if wants_json():
+                    return json_error("FORBIDDEN", message, 403)
+                return (
+                    render_template(
+                        "auth/form.html",
+                        form=form,
+                        title="Sign in",
+                        is_login=True,
+                        deactivated_account=user,
+                    ),
+                    403,
+                )
             limiter.clear(key)
             session.clear()
             login_user(user)

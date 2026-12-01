@@ -194,7 +194,11 @@ class AuthenticationTests(unittest.TestCase):
             db.session.commit()
 
         self.assertEqual(self.client.get("/_test/session").status_code, 302)
-        self.assertEqual(self._login(email).status_code, 200)
+        blocked = self._login(email)
+        # The password is right, so the answer names the real reason.
+        self.assertEqual(blocked.status_code, 403)
+        self.assertIn("Deactivated", blocked.get_data(as_text=True))
+        self.assertNotIn("The email or password is incorrect.", blocked.get_data(as_text=True))
         self.assertEqual(self.client.get("/_test/session").status_code, 302)
 
     def test_json_authentication_and_csrf_errors_have_stable_contract(self):

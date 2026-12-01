@@ -654,6 +654,7 @@ form.stack .field:last-of-type {
 
 .alert--ok {
     border-color: #bfe3cd;
+    border-radius: 999px;
     background: var(--ok-soft);
     color: #14532d;
 }
