@@ -1,6 +1,7 @@
 {#  Role D: Ruizhe Zheng 24107708 — unavailability #}
 {% extends "admin/baseAdmin.html" %}
 
+{% from "admin/_macros.html" import account_no %}
 {% block admin_service %}
 <div class="admin-block">
     <div class="admin-block__head">
@@ -12,7 +13,7 @@
         <table class="grid">
             <thead>
                 <tr>
-                    <th scope="col">Stylist id</th>
+                    <th scope="col">Staff id</th>
                     <th scope="col">Name</th>
                     <th scope="col">From</th>
                     <th scope="col">To</th>
@@ -23,7 +24,7 @@
             <tbody>
                 {% for item in unavailabilities %}
                 <tr data-id="{{ item.id }}">
-                    <td>#{{ item.stylist_id }}</td>
+                    <td>{{ account_no("stylist", item.stylist_id) }}</td>
                     <td>{{ item.stylist.name }}</td>
                     <td>{{ item.starts_at.strftime("%a %d %b, %H:%M") }}</td>
                     <td>{{ item.ends_at.strftime("%a %d %b, %H:%M") }}</td>

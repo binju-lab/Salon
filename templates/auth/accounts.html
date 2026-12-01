@@ -2,6 +2,7 @@
 {% block title %}Accounts · Hair Salon{% endblock %}
 {% block main_class %}container--tight{% endblock %}
 
+{% from "admin/_macros.html" import account_no %}
 {% block content %}
 <div class="page-head">
     <h1>Accounts</h1>
@@ -39,6 +40,7 @@
         <table class="grid" data-account-count="{{ accounts|length }}">
             <thead>
                 <tr>
+                    <th scope="col">ID</th>
                     <th scope="col">Name</th>
                     <th scope="col">Email</th>
                     <th scope="col">Role</th>
@@ -52,6 +54,7 @@
                 <tr data-user-id="{{ account.id }}"
                     data-role="{{ account.role }}"
                     data-active="{{ 'true' if account.is_active else 'false' }}">
+                    <td data-label="ID">{{ account_no(account.role, account.id) }}</td>
                     <td data-label="Name" class="cell-strong">{{ account.name }}</td>
                     <td data-label="Email">{{ account.email }}</td>
                     <td data-label="Role">{{ account.role }}</td>
@@ -85,7 +88,7 @@
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="6">No accounts match this filter.</td>
+                    <td colspan="7">No accounts match this filter.</td>
                 </tr>
                 {% endfor %}
             </tbody>

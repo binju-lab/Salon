@@ -1,6 +1,7 @@
 {#  Role D: Ruizhe Zheng 24107708 — working shifts #}
 {% extends "admin/baseAdmin.html" %}
 
+{% from "admin/_macros.html" import account_no %}
 {% block admin_service %}
 <div class="admin-block">
     <div class="admin-block__head">
@@ -12,7 +13,7 @@
         <table class="grid">
             <thead>
                 <tr>
-                    <th scope="col">Stylist id</th>
+                    <th scope="col">Staff id</th>
                     <th scope="col">Name</th>
                     <th scope="col">Day</th>
                     <th scope="col">Hours</th>
@@ -22,7 +23,7 @@
             <tbody>
                 {% for shift in working_shifts %}
                 <tr data-id="{{ shift.id }}">
-                    <td>#{{ shift.stylist_id }}</td>
+                    <td>{{ account_no("stylist", shift.stylist_id) }}</td>
                     <td>{{ shift.stylist.name }}</td>
                     <td>{{ shift.work_date.strftime("%a %d %b %Y") }}</td>
                     <td>{{ shift.start_time.strftime("%H:%M") }} – {{ shift.end_time.strftime("%H:%M") }}</td>
