@@ -515,7 +515,11 @@ class SeedPreservationTests(unittest.TestCase):
             admin_html = admin_client.get("/").get_data(as_text=True)
             self.assertIn('href="/services"', admin_html)
             self.assertIn('href="/admin/services"', admin_html)
-            self.assertIn('href="/admin/overview"', admin_html)
+            # The header used to duplicate the Appointments tab; it now appears
+            # only inside the admin tabs, which is where the page lives.
+            self.assertNotIn('href="/admin/overview"', admin_html)
+            admin_tabs = admin_client.get("/admin/services").get_data(as_text=True)
+            self.assertIn('href="/admin/overview"', admin_tabs)
             self.assertIn('href="/auth/accounts"', admin_html)
             self.assertIn('href="/auth/staff"', admin_html)
             self.assertNotIn('href="/my-appointments"', admin_html)
