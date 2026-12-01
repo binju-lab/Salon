@@ -2590,6 +2590,13 @@ body.modal-open {
     font-size: 1.15rem;
 }
 
+/* Ghost buttons had a transparent border, so their hover was invisible here. */
+.schedule-card .actions .btn--ghost:hover {
+    border-color: var(--line-strong);
+    background: var(--surface-sunken);
+    color: var(--ink);
+}
+
 /* The staff card is the shop card scaled up about 1.3x, so three of them
    fill the page with ordinary gaps instead of huge ones. */
 .schedule-card {

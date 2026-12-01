@@ -4,7 +4,9 @@
 const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 
 // 员工界面的三个按钮，分别设置预约状态为complete，cancel，noshow
-const listScheduleDay = document.querySelector("#daily_schedule");
+// The page has no #daily_schedule wrapper; delegate from the card grid, or from
+// the document when the day is empty and the grid is not rendered at all.
+const listScheduleDay = document.querySelector(".schedule-grid") || document;
 
 listScheduleDay.addEventListener("click", (event) => {
     const btn = event.target.closest("button");
