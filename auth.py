@@ -221,7 +221,15 @@ def is_safe_next(target):
 
 def _login_destination():
     target = request.args.get("next")
-    return target if is_safe_next(target) else url_for("index")
+    if is_safe_next(target):
+        return target
+    # Staff land on the page they work in, not on the shop front.
+    role = getattr(current_user, "role", None)
+    if role == "stylist":
+        return url_for("staff.stylist_day")
+    if role == "admin":
+        return url_for("admin.services")
+    return url_for("index")
 
 
 @auth.route("/login", methods=["GET", "POST"])

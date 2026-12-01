@@ -301,7 +301,8 @@ class SeedPreservationTests(unittest.TestCase):
 
                     client, response = self._login_as(app, "admin@example.com", DEFAULT_DEMO_PASSWORD)
                     self.assertEqual(response.status_code, 302)
-                    self.assertEqual(response.headers["Location"], "/")
+                    # Staff land on the page they work in.
+                    self.assertEqual(response.headers["Location"], "/admin/services")
                     home = client.get("/")
                     self.assertEqual(home.status_code, 200)
                     # The greeting moved into the shared header during the UI

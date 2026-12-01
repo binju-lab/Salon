@@ -26,11 +26,11 @@
                 {% endif %}
                 {% if current_user.is_authenticated and current_user.role == 'stylist' %}
                     <a href="{{ url_for('staff.stylist_day') }}"
-                       {% if endpoint.startswith('staff.') %}aria-current="page"{% endif %}>My schedule</a>
+                       {% if endpoint.startswith('staff.') %}aria-current="page"{% endif %}>Schedule</a>
                 {% endif %}
                 {% if current_user.is_authenticated and current_user.role == 'admin' %}
                     <a href="{{ url_for('admin.services') }}"
-                       {% if endpoint.startswith('admin.') and endpoint != 'admin.overview' %}aria-current="page"{% endif %}>Salon admin</a>
+                       {% if endpoint.startswith('admin.') and endpoint != 'admin.overview' %}aria-current="page"{% endif %}>Management</a>
                     <a href="{{ url_for('admin.overview') }}"
                        {% if endpoint == 'admin.overview' %}aria-current="page"{% endif %}>Overview</a>
                     <a href="{{ url_for('auth.accounts') }}"

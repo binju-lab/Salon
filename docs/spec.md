@@ -391,7 +391,7 @@ HTML 请求的错误以重渲染页面为主，**但 HTTP 状态码必须是 §7
 | 方法 | 路径 | 请求字段 | 成功 | 失败 |
 |---|---|---|---|---|
 | POST | `/auth/register` | `name, email, password, password_confirm, csrf_token` | 302 `/auth/login` | 400 `VALIDATION_FAILED` |
-| POST | `/auth/login` | `email, password, csrf_token`，`next` 可带在查询串 | 302 `next` 或 `/` | 400 `VALIDATION_FAILED`；400 `CSRF_FAILED` |
+| POST | `/auth/login` | `email, password, csrf_token`，`next` 可带在查询串 | 302 `next`；否则按角色：`/staff/schedule`（发型师）、`/admin/services`（管理员）、`/`（顾客） | 400 `VALIDATION_FAILED`；400 `CSRF_FAILED` |
 | POST | `/auth/logout` | `csrf_token` | 302 `/` | 405（GET）；400 `CSRF_FAILED` |
 | POST | `/auth/staff` | `name, email, password, csrf_token` | 302 `/auth/staff` | 400 `VALIDATION_FAILED`；403 `FORBIDDEN` |
 
