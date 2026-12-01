@@ -2547,9 +2547,29 @@ body.modal-open {
 }
 
 /* Cards used by the stylist day view. */
+/* Cards shrink to their content so two sit side by side. */
 .schedule-grid {
-    display: grid;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
     gap: 1.2rem;
+}
+
+.schedule-card {
+    flex: 0 1 auto;
+    width: fit-content;
+    max-width: 100%;
+    min-width: 0;
+}
+
+/* Tighter label column and a calmer price inside the staff card. */
+.schedule-card .facts {
+    grid-template-columns: max-content 1fr;
+    gap: .35rem 1rem;
+}
+
+.schedule-card .facts .price {
+    font-size: 1.1rem;
 }
 
 .schedule-card h3 {
