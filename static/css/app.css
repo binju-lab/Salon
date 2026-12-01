@@ -2648,3 +2648,19 @@ body.modal-open {
 select.input {
     max-width: 26rem;
 }
+
+/* ---------------------------------------------------------------------------
+   Hover for white buttons, last word on purpose.
+   Some containers give ghost buttons an edge at rest (.actions, .modal__actions).
+   Those rules have the same weight as .btn--ghost:hover but come later, so they
+   used to win and the hover state never showed. Raising the weight here keeps
+   every white button answering the cursor the same way.
+   ------------------------------------------------------------------------- */
+.btn--ghost:hover,
+.actions .btn--ghost:hover,
+.modal__actions .btn--ghost:hover,
+.schedule-card .actions .btn--ghost:hover {
+    background: var(--surface-sunken);
+    border-color: var(--muted);
+    color: var(--ink);
+}
