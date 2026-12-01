@@ -12,16 +12,28 @@
         <table class="grid">
             <thead>
                 <tr>
-                    <th scope="col">Stylist</th>
+                    <th scope="col">Stylist id</th>
+                    <th scope="col">Name</th>
                     <th scope="col">Can perform</th>
                     <th scope="col">Actions</th>
                 </tr>
             </thead>
             <tbody>
-                {% for item in staff_services %}
-                <tr data-id="{{ item.stylist_id }}-{{ item.service_id }}">
-                    <td>#{{ item.stylist_id }} {{ item.stylist.name }}</td>
-                    <td>#{{ item.service_id }} {{ item.service.name }}</td>
+                {# One row per stylist: the links for each service are grouped here. #}
+                {% for stylist_id, links in staff_services|groupby("stylist_id") %}
+                <tr data-id="{{ stylist_id }}">
+                    <td>#{{ stylist_id }}</td>
+                    <td>{{ links[0].stylist.name }}</td>
+                    <td class="is-services">
+                        {% for item in links %}
+                        <span class="service-chip" data-service-id="{{ item.service_id }}">
+                            {{ item.service.name }}
+                            <button type="button" class="service-chip__remove"
+                                    aria-label="Remove {{ item.service.name }}"
+                                    title="Remove {{ item.service.name }}">&times;</button>
+                        </span>
+                        {% endfor %}
+                    </td>
                     <td class="is-actions">
                         <div class="actions">
                             <button type="button" class="btn btn--sm btn--danger">Remove</button>
@@ -30,7 +42,7 @@
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="3">No staff service yet.</td>
+                    <td colspan="4">No staff service yet.</td>
                 </tr>
                 {% endfor %}
             </tbody>

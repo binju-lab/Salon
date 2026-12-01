@@ -2508,6 +2508,40 @@ body.modal-open {
     font-size: 1.4rem;
 }
 
+/* A stylist's services sit in one cell, one chip each. */
+.is-services {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+}
+
+.service-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .3rem .45rem .3rem .8rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 1.05rem;
+    white-space: nowrap;
+}
+
+.service-chip__remove {
+    border: 0;
+    background: transparent;
+    color: var(--danger);
+    font: inherit;
+    line-height: 1;
+    padding: 0 .15rem;
+    cursor: pointer;
+    border-radius: 999px;
+}
+
+.service-chip__remove:hover {
+    background: var(--danger-soft);
+}
+
 /* "Add" sits next to a section heading, so it is a size up from a row button. */
 .btn--add {
     padding: .55rem 1.35rem;
