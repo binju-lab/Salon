@@ -2490,9 +2490,10 @@ body.modal-open {
     color: #fff;
 }
 
+/* The account aside is gone, so the work area owns the full width. */
 .admin-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(14rem, 16rem);
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.6rem;
     align-items: start;
 }
@@ -2547,17 +2548,16 @@ body.modal-open {
 }
 
 /* Cards used by the stylist day view. */
-/* Cards shrink to their content so two sit side by side. */
+/* Three cards fill the page width; the grid adds or drops a column as it must. */
 .schedule-grid {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    align-items: start;
     gap: 1.2rem;
 }
 
 .schedule-card {
-    flex: 0 1 auto;
-    width: fit-content;
+    width: auto;
     max-width: 100%;
     min-width: 0;
 }
