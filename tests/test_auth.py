@@ -145,7 +145,8 @@ class AuthenticationTests(unittest.TestCase):
         _, admin_email = self._add_user("Admin", "admin")
         staff_email = "new.stylist@example.com"
         staff_data = {
-            "name": "New Stylist", "email": staff_email, "password": DEMO_PASSWORD, "role": "admin",
+            "name": "New Stylist", "email": staff_email, "password": DEMO_PASSWORD,
+            "password_confirm": DEMO_PASSWORD, "role": "admin",
         }
         self.assertEqual(self.client.get("/auth/staff").status_code, 302)
         self.assertEqual(self._login(customer_email).status_code, 302)

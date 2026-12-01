@@ -291,10 +291,14 @@ def logout():
 @auth.route("/staff", methods=["GET", "POST"])
 @roles_required("admin")
 def create_staff():
-    form = AccountForm()
-    if form.validate_on_submit() and _save_account(form, "stylist"):
-        flash("Stylist account created.", "ok")
-        return redirect(url_for("auth.create_staff"))
+    form = RegisterForm()
+    if form.validate_on_submit():
+        if _save_account(form, "stylist"):
+            flash("Stylist account created.", "ok")
+            return redirect(url_for("auth.create_staff"))
+    elif request.method == "POST" and form.password_confirm.errors:
+        # Same rule as customer registration: retype only the second box.
+        form.password_confirm.data = ""
     return render_template(
         "auth/form.html",
         form=form,

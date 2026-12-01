@@ -556,6 +556,7 @@ class SeedPreservationTests(unittest.TestCase):
                     "name": "Demo Stylist 3",
                     "email": "stylist3@example.com",
                     "password": DEFAULT_DEMO_PASSWORD,
+                    "password_confirm": DEFAULT_DEMO_PASSWORD,
                 },
                 follow_redirects=True,
             )
