@@ -2080,6 +2080,12 @@ form.stack > .btn--primary {
     background: var(--ok-soft);
 }
 
+/* A ring around the pill, used where one action needs the eye. */
+.btn--ring {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
 .btn--ok:hover {
     background: #d8efdf;
     border-color: #bfe3cd;

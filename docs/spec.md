@@ -393,6 +393,7 @@ HTML 请求的错误以重渲染页面为主，**但 HTTP 状态码必须是 §7
 | POST | `/auth/register` | `name, email, password, password_confirm, csrf_token` | 302 `/my-appointments`（创建后自动登录） | 400 `VALIDATION_FAILED` |
 | POST | `/auth/login` | `email, password, csrf_token`，`next` 可带在查询串 | 302 `next`；否则按角色：`/staff/schedule`（发型师）、`/admin/services`（管理员）、`/`（顾客） | 400 `VALIDATION_FAILED`；400 `CSRF_FAILED` |
 | POST | `/auth/logout` | `csrf_token` | 302 `/` | 405（GET）；400 `CSRF_FAILED` |
+| GET | `/auth/state` | — | 200 JSON `{authenticated, active, name, email}`；被封禁时 `active=false` 并带该账号的 `name`/`email` | — |
 | POST | `/auth/staff` | `name, email, password, password_confirm, csrf_token` | 302 `/auth/staff` | 400 `VALIDATION_FAILED`；403 `FORBIDDEN` |
 
 - `/auth/register` 创建的用户 `role` 恒为 `customer`；`/auth/staff` 创建的恒为 `stylist`。
