@@ -2064,7 +2064,8 @@ form.stack > .btn--primary {
 /* Inside the dialog the quiet button needs an edge, or it reads as plain text. */
 .modal__actions .btn--ghost {
     background: var(--surface);
-    border: 1px solid var(--line);
+    /* Same edge as a plain .btn, so the two dialog actions match. */
+    border: 1px solid var(--line-strong);
 }
 
 .modal__actions .btn {

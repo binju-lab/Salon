@@ -75,7 +75,21 @@
                             {% else %}
                             <form method="post" action="{{ url_for('auth.toggle_account', user_id=account.id) }}"
                                   data-confirm-form
-                                  data-summary="{{ account.name }} · {{ account.email }}">
+                                  data-summary="{{ account_no(account.role, account.id) }} · {{ account.name }}"
+                                  {% if account.is_active %}
+                                  data-confirm-heading='<span class="hl">Deactivate</span> this account ?'
+                                  data-confirm-label="Deactivate"
+                                  data-confirm-tone="danger"
+                                  {% else %}
+                                  data-confirm-heading='<span class="hl">Reactivate</span> this account ?'
+                                  data-confirm-label="Reactivate"
+                                  data-confirm-tone="ok"
+                                  {% endif %}
+                                  {% if account.is_active %}
+                                  data-confirm-note='<span class="hl">Deactivating</span> signs the person out at once: they <span class="hl">cannot sign in</span> until an administrator reactivates them. Their past appointments are <span class="hl">kept</span>, and the account can be <span class="hl">reactivated</span> at any time.'
+                                  {% else %}
+                                  data-confirm-note='<span class="hl">Reactivating</span> lets the person sign in and book again straight away. Their past appointments and history stay <span class="hl">exactly as they are</span>.'
+                                  {% endif %}>
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 {% if role_filter %}
                                 <input type="hidden" name="role" value="{{ role_filter }}">
@@ -102,9 +116,9 @@
 
 <div class="modal" data-confirm-dialog hidden>
     <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="account-confirm-heading">
-        <h2 id="account-confirm-heading">Change this <span class="hl">account</span> ?</h2>
+        <h2 id="account-confirm-heading" data-confirm-heading>Change this <span class="hl">account</span> ?</h2>
         <p class="modal__summary" data-confirm-summary></p>
-        <p class="modal__note">
+        <p class="modal__note" data-confirm-note>
             Deactivating signs the person out at once: they <span class="hl">cannot sign in</span>
             until an administrator reactivates them. Their past appointments are kept,
             and the account can be <span class="hl">reactivated</span> at any time.

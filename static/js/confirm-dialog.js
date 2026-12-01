@@ -10,10 +10,35 @@
     }
 
     var summary = dialog.querySelector("[data-confirm-summary]");
+    var heading = dialog.querySelector("[data-confirm-heading]");
+    var note = dialog.querySelector("[data-confirm-note]");
     var confirmButton = dialog.querySelector("[data-confirm-submit]");
     var backButton = dialog.querySelector("[data-confirm-back]");
     var pending = null;
     var agreed = false;
+
+    // Pages that need several questions keep one dialog and hand it the copy
+    // through data attributes; without them the markup above is used as is.
+    var defaults = {
+        heading: heading ? heading.innerHTML : "",
+        note: note ? note.innerHTML : "",
+        label: confirmButton.textContent,
+        className: confirmButton.className
+    };
+
+    function applyCopy(form) {
+        if (heading) {
+            heading.innerHTML = form.dataset.confirmHeading || defaults.heading;
+        }
+        if (note) {
+            note.innerHTML = form.dataset.confirmNote || defaults.note;
+        }
+        confirmButton.textContent = form.dataset.confirmLabel || defaults.label;
+        var tone = form.dataset.confirmTone;
+        confirmButton.className = tone === "danger" ? "btn btn--danger"
+            : tone === "ok" ? "btn btn--ok"
+            : defaults.className;
+    }
 
     function open(form) {
         pending = form;
@@ -21,6 +46,7 @@
         if (summary) {
             summary.textContent = form.dataset.summary || "";
         }
+        applyCopy(form);
         dialog.hidden = false;
         document.body.classList.add("modal-open");
         backButton.focus();
