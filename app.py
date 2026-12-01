@@ -1,8 +1,9 @@
 ﻿import os
 import secrets
+from datetime import timedelta
 from pathlib import Path
 
-from flask import Flask, render_template
+from flask import Flask, render_template, session
 from flask_login import LoginManager
 from flask_wtf.csrf import CSRFProtect
 
@@ -32,7 +33,13 @@ def load_user(user_id):
         user = db.session.get(User, int(user_id))
     except ValueError:
         return None
-    return user if user is not None and user.is_active else None
+    if user is None:
+        return None
+    if not user.is_active:
+        # Keep the identity around so the page can explain the refusal.
+        session["blocked_account_id"] = user.id
+        return None
+    return user
 
 
 def create_app(test_config=None):
@@ -40,6 +47,7 @@ def create_app(test_config=None):
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
         SQLALCHEMY_DATABASE_URI="sqlite:///salon.sqlite3",
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=2),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         LOGIN_RATE_LIMIT_MAX_ATTEMPTS=5,

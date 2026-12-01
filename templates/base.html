@@ -83,6 +83,37 @@
             <span>Open {% for label, value in opening_hours() %}{{ label }}, {{ value }}{% if not loop.last %} · {% endif %}{% endfor %}</span>
         </div>
     </footer>
+    {% if current_user.is_authenticated %}
+    <div class="modal" data-timeout-dialog hidden>
+        <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="timeout-heading">
+            <h2 id="timeout-heading">Session <span class="hl">timed out</span></h2>
+            <p class="modal__note">
+                Your need to sign in again to do further operation.
+            </p>
+            <div class="modal__actions">
+                <button type="button" class="btn btn--primary" data-timeout-close>Understand</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" data-blocked-dialog hidden>
+        <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="blocked-heading">
+            <h2 id="blocked-heading"><span class="hl">Sorry</span> ！</h2>
+            <p class="modal__summary" data-blocked-summary></p>
+            <p class="modal__note">
+                Your account has been <span class="hl">deactivated</span> due to
+                <span class="hl">malicious operations</span> and can only be used normally
+                after it is reactivated. Your personal data <span class="hl">will be saved</span>
+                during the ban period.
+            </p>
+            <div class="modal__actions">
+                <button type="button" class="btn btn--primary" data-blocked-close>Understand</button>
+            </div>
+        </div>
+    </div>
+    <script src="{{ url_for('static', filename='js/session-watch.js') }}" defer></script>
+    {% endif %}
+
     {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -291,6 +291,7 @@ def login():
                 )
             limiter.clear(key)
             session.clear()
+            session.permanent = True          # slides on every request, 2h window
             login_user(user)
             return redirect(_login_destination())
         limiter.record_failure(key, window_seconds=window_seconds)
@@ -298,6 +299,29 @@ def login():
     # The form has no explicit action, so a safe ?next=... query survives a
     # validation error and is checked again after successful authentication.
     return render_template("auth/form.html", form=form, title="Sign in", is_login=True)
+
+
+@auth.get("/state")
+def state():
+    """What the page needs to know about the session right now."""
+    if current_user.is_authenticated:
+        return jsonify({
+            "authenticated": True,
+            "active": True,
+            "name": current_user.name,
+            "email": current_user.email,
+        })
+    blocked = session.get("blocked_account_id")
+    if blocked is not None:
+        user = db.session.get(User, blocked)
+        if user is not None and not user.is_active:
+            return jsonify({
+                "authenticated": False,
+                "active": False,
+                "name": user.name,
+                "email": user.email,
+            })
+    return jsonify({"authenticated": False, "active": True})
 
 
 @auth.post("/logout")
