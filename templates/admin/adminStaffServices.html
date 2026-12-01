@@ -15,6 +15,7 @@
                 <tr>
                     <th scope="col">Staff id</th>
                     <th scope="col">Name</th>
+                    <th scope="col">Status</th>
                     <th scope="col">Service</th>
                     <th scope="col">Actions</th>
                 </tr>
@@ -25,6 +26,13 @@
                 <tr data-id="{{ stylist_id }}">
                     <td>{{ account_no("stylist", stylist_id) }}</td>
                     <td>{{ links[0].stylist.name }}</td>
+                    <td>
+                        {% if links[0].stylist.is_active %}
+                        <span class="badge badge--confirmed">Active</span>
+                        {% else %}
+                        <span class="badge badge--past">Inactive</span>
+                        {% endif %}
+                    </td>
                     <td class="is-services">
                         {% for item in links %}
                         <span class="service-chip" data-service-id="{{ item.service_id }}">
@@ -44,7 +52,7 @@
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="4">No staff yet.</td>
+                    <td colspan="5">No staff yet.</td>
                 </tr>
                 {% endfor %}
             </tbody>
