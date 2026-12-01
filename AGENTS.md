@@ -52,7 +52,7 @@ A database seeded before the password became fixed keeps its old random password
 .\.venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-Expect `Ran 152 tests ... OK`. Breakdown: `test_auth.py` 22, `test_contracts.py` 12, `test_booking_rules.py` 68, `test_customer.py` 50. Any other number means the baseline is broken; repair it before adding features.
+Expect `Ran 164 tests ... OK`. Breakdown: `test_auth.py` 22, `test_contracts.py` 24, `test_booking_rules.py` 68, `test_customer.py` 50. Any other number means the baseline is broken; repair it before adding features.
 
 ## File ownership
 
