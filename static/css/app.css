@@ -2508,6 +2508,13 @@ body.modal-open {
     font-size: 1.4rem;
 }
 
+/* "Add" sits next to a section heading, so it is a size up from a row button. */
+.btn--add {
+    padding: .55rem 1.35rem;
+    border-radius: 999px;
+    font-size: 1.08rem;
+}
+
 /* The side card is narrow, so its pairs stack instead of sharing a row. */
 .admin-layout aside .facts {
     grid-template-columns: 1fr;

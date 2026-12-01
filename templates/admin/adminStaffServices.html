@@ -1,11 +1,11 @@
-﻿{#  Role D: Ruizhe Zheng 24107708 — staff / service links #}
+{#  Role D: Ruizhe Zheng 24107708 — staff / service links #}
 {% extends "admin/baseAdmin.html" %}
 
 {% block admin_service %}
 <div class="admin-block">
     <div class="admin-block__head">
         <h2>Staff services</h2>
-        <button type="button" class="btn btn--sm">Add a staff service</button>
+        <button type="button" class="btn btn--add">Add a staff service</button>
     </div>
 
     <div class="table-wrap">
@@ -24,7 +24,7 @@
                     <td>#{{ item.service_id }} {{ item.service.name }}</td>
                     <td class="is-actions">
                         <div class="actions">
-                            <button type="button" class="btn btn--sm btn--ghost">Remove</button>
+                            <button type="button" class="btn btn--sm btn--danger">Remove</button>
                         </div>
                     </td>
                 </tr>

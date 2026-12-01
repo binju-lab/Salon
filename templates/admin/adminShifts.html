@@ -1,11 +1,11 @@
-﻿{#  Role D: Ruizhe Zheng 24107708 — working shifts #}
+{#  Role D: Ruizhe Zheng 24107708 — working shifts #}
 {% extends "admin/baseAdmin.html" %}
 
 {% block admin_service %}
 <div class="admin-block">
     <div class="admin-block__head">
         <h2>Shifts</h2>
-        <button type="button" class="btn btn--sm">Add a shift</button>
+        <button type="button" class="btn btn--add">Add a shift</button>
     </div>
 
     <div class="table-wrap">
@@ -27,7 +27,7 @@
                     <td class="is-actions">
                         <div class="actions">
                             <button type="button" class="btn btn--sm">Edit</button>
-                            <button type="button" class="btn btn--sm btn--ghost">Remove</button>
+                            <button type="button" class="btn btn--sm btn--danger">Remove</button>
                         </div>
                     </td>
                 </tr>

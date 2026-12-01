@@ -1,11 +1,11 @@
-﻿{#  Role D: Ruizhe Zheng 24107708 — services list #}
+{#  Role D: Ruizhe Zheng 24107708 — services list #}
 {% extends "admin/baseAdmin.html" %}
 
 {% block admin_service %}
 <div class="admin-block">
     <div class="admin-block__head">
         <h2>Services</h2>
-        <a class="btn btn--sm" href="{{ url_for('admin.addService') }}">Add a service</a>
+        <a class="btn btn--add" href="{{ url_for('admin.addService') }}">Add a service</a>
     </div>
 
     <div class="table-wrap">
@@ -37,7 +37,7 @@
                     <td class="is-actions">
                         <div class="actions">
                             <a class="btn btn--sm" href="{{ url_for('admin.editService', id=service.id) }}">Edit</a>
-                            <button type="button" class="btn btn--sm btn--ghost">Toggle</button>
+                            <button type="button" class="btn btn--sm btn--danger">Toggle</button>
                         </div>
                     </td>
                 </tr>
