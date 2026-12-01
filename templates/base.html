@@ -18,8 +18,10 @@
             </a>
 
             <nav class="site-nav" aria-label="Main navigation">
+                {% if not current_user.is_authenticated or current_user.role == 'customer' %}
                 <a href="{{ url_for('customer.service_list') }}"
                    {% if endpoint.startswith('customer.service') %}aria-current="page"{% endif %}>Services</a>
+                {% endif %}
                 {% if current_user.is_authenticated and current_user.role == 'customer' %}
                     <a href="{{ url_for('customer.my_appointments') }}"
                        {% if endpoint in ('customer.my_appointments', 'customer.reschedule_form') %}aria-current="page"{% endif %}>My appointments</a>
