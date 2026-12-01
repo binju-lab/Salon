@@ -33,8 +33,7 @@
                 {% if current_user.is_authenticated and current_user.role == 'admin' %}
                     <a href="{{ url_for('admin.services') }}"
                        {% if endpoint.startswith('admin.') and endpoint != 'admin.overview' %}aria-current="page"{% endif %}>Management</a>
-                    <a href="{{ url_for('admin.overview') }}"
-                       {% if endpoint == 'admin.overview' %}aria-current="page"{% endif %}>Overview</a>
+
                     <a href="{{ url_for('auth.accounts') }}"
                        {% if endpoint == 'auth.accounts' %}aria-current="page"{% endif %}>Accounts</a>
                     <a href="{{ url_for('auth.create_staff') }}"
