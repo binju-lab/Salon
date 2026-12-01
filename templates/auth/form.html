@@ -94,17 +94,96 @@
     </div>
 </div>
 <script>
-/* The summary is whatever is typed in the form at the moment of the click. */
+/* The dialog is the last step, not the first: the fields are checked here and the
+   person only gets the question once nothing local is wrong. Submit and click are
+   both caught, because Enter inside a field never fires the button's click. */
 (function () {
     var form = document.querySelector("[data-confirm-form]");
     if (!form) { return; }
-    function sync() {
-        var name = (form.querySelector('[name="name"]') || {}).value || "";
-        var email = (form.querySelector('[name="email"]') || {}).value || "";
-        form.dataset.summary = [name.trim(), email.trim()].filter(Boolean).join(" · ");
+
+    function input(name) {
+        return form.querySelector('[name="' + name + '"]');
     }
-    form.addEventListener("input", sync);
-    sync();
+
+    function clearErrors() {
+        form.querySelectorAll(".field-error--client").forEach(function (node) {
+            node.remove();
+        });
+    }
+
+    function showError(name, message) {
+        var field = input(name);
+        if (!field) { return; }
+        var box = field.closest(".field");
+        var list = document.createElement("ul");
+        list.className = "field-error field-error--client";
+        var item = document.createElement("li");
+        item.textContent = message;
+        list.appendChild(item);
+        box.appendChild(list);
+        field.focus();
+    }
+
+    function validate() {
+        clearErrors();
+        var ok = true;
+        var name = input("name").value.trim();
+        if (!name) {
+            showError("name", "This field is required.");
+            ok = false;
+        }
+        var email = input("email").value.trim();
+        if (!email) {
+            showError("email", "This field is required.");
+            ok = false;
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            showError("email", "Enter a valid email address.");
+            ok = false;
+        }
+        var password = input("password").value;
+        if (!password) {
+            showError("password", "This field is required.");
+            ok = false;
+        } else if (password.length < 8) {
+            showError("password", "Use at least 8 characters.");
+            ok = false;
+        }
+        var confirm = input("password_confirm").value;
+        if (!confirm) {
+            showError("password_confirm", "This field is required.");
+            ok = false;
+        } else if (confirm !== password) {
+            showError("password_confirm", "The passwords do not match.");
+            ok = false;
+        }
+        return ok;
+    }
+
+    // Registered before the shared dialog script, so this runs first.
+    form.addEventListener("submit", function (event) {
+        if (!validate()) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+    });
+
+    var trigger = form.querySelector("[data-confirm-open]");
+    if (trigger) {
+        trigger.addEventListener("click", function (event) {
+            if (!validate()) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }
+        });
+    }
+
+    function syncSummary() {
+        var name = input("name").value.trim();
+        var email = input("email").value.trim();
+        form.dataset.summary = [name, email].filter(Boolean).join(" · ");
+    }
+    form.addEventListener("input", syncSummary);
+    syncSummary();
 }());
 </script>
 <script src="{{ url_for('static', filename='js/confirm-dialog.js') }}" defer></script>
