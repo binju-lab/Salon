@@ -2469,7 +2469,8 @@ body.modal-open {
     display: flex;
     flex-wrap: wrap;
     gap: .5rem;
-    margin: 0 0 2.2rem;
+    /* Matches the gap the heading block above already leaves. */
+    margin: 0 0 1.6rem;
 }
 
 .subnav a {
