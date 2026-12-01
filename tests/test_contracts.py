@@ -1,13 +1,14 @@
 """Contract tests for field mapping, exact money conversion, and seed safety."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from html.parser import HTMLParser
 import os
 import unittest
 from unittest import mock
 
-from sqlalchemy import inspect, select
+from flask import abort
+from sqlalchemy import delete, inspect, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app import create_app
@@ -198,6 +199,323 @@ class DatabaseContractTestCase(unittest.TestCase):
                 reason="leave",
             ),
         ])
+        db.session.commit()
+
+    def test_user_role_check_and_case_insensitive_email_uniqueness(self):
+        for bad_role in ("manager", "owner", ""):
+            with self.subTest(bad_role=bad_role):
+                bad_user = User(name="Invalid Role", email="badrole@example.com", role=bad_role)
+                bad_user.set_password("contract-test-only")
+                with self.assertRaises(IntegrityError):
+                    db.session.add(bad_user)
+                    db.session.flush()
+                db.session.rollback()
+
+        first = User(name="Alice", email="Alice@Example.com", role="customer")
+        first.set_password("contract-test-only")
+        db.session.add(first)
+        db.session.commit()
+
+        duplicate = User(name="Alice Duplicate", email="alice@example.com", role="customer")
+        duplicate.set_password("contract-test-only")
+        with self.assertRaises(IntegrityError):
+            db.session.add(duplicate)
+            db.session.flush()
+        db.session.rollback()
+
+    def test_service_price_and_duration_check_constraints(self):
+        with self.assertRaises(IntegrityError):
+            db.session.add(
+                Service(
+                    name="Negative Price",
+                    description="Should fail price check",
+                    price_minor=-1,
+                    duration_minutes=30,
+                    required_workstation_type="chair",
+                )
+            )
+            db.session.flush()
+        db.session.rollback()
+
+        for bad_duration in (0, -15, 10, 20, 40):
+            with self.subTest(duration=bad_duration):
+                with self.assertRaises(IntegrityError):
+                    db.session.add(
+                        Service(
+                            name=f"Bad Duration {bad_duration}",
+                            description="Should fail duration check",
+                            price_minor=1000,
+                            duration_minutes=bad_duration,
+                            required_workstation_type="chair",
+                        )
+                    )
+                    db.session.flush()
+                db.session.rollback()
+
+        db.session.add_all([
+            Service(
+                name="Free Consult",
+                description="Zero price allowed",
+                price_minor=0,
+                duration_minutes=15,
+                required_workstation_type="chair",
+            ),
+            Service(
+                name="Wash and Style",
+                description="45 minute grid",
+                price_minor=3500,
+                duration_minutes=45,
+                required_workstation_type="chair",
+            ),
+        ])
+        db.session.commit()
+
+    def test_shift_unavailability_and_appointment_interval_and_status_checks(self):
+        customer = self._user("interval-customer", "customer")
+        stylist = self._user("interval-stylist", "stylist")
+        service = Service(
+            name="Trim",
+            description="Quick trim",
+            price_minor=2000,
+            duration_minutes=30,
+            required_workstation_type="chair",
+        )
+        chair = Workstation(label="Chair A", workstation_type="chair")
+        db.session.add_all([service, chair])
+        db.session.commit()
+
+        for start_t, end_t in ((time(10, 0), time(10, 0)), (time(14, 0), time(13, 0))):
+            with self.subTest(shift=(start_t, end_t)):
+                with self.assertRaises(IntegrityError):
+                    db.session.add(
+                        WorkingShift(
+                            stylist_id=stylist.id,
+                            work_date=date(2030, 2, 1),
+                            start_time=start_t,
+                            end_time=end_t,
+                        )
+                    )
+                    db.session.flush()
+                db.session.rollback()
+
+        moment = datetime(2030, 2, 1, 12, 0)
+        for end_dt in (moment, moment - timedelta(minutes=15)):
+            with self.subTest(unavail_end=end_dt):
+                with self.assertRaises(IntegrityError):
+                    db.session.add(
+                        Unavailability(
+                            stylist_id=stylist.id,
+                            starts_at=moment,
+                            ends_at=end_dt,
+                            reason="break",
+                        )
+                    )
+                    db.session.flush()
+                db.session.rollback()
+
+        invalid_appointments = [
+            dict(starts_at=moment, ends_at=moment, agreed_price_minor=2000, status="confirmed"),
+            dict(
+                starts_at=moment,
+                ends_at=moment - timedelta(minutes=30),
+                agreed_price_minor=2000,
+                status="confirmed",
+            ),
+            dict(
+                starts_at=moment,
+                ends_at=moment + timedelta(minutes=30),
+                agreed_price_minor=-100,
+                status="confirmed",
+            ),
+            dict(
+                starts_at=moment,
+                ends_at=moment + timedelta(minutes=30),
+                agreed_price_minor=2000,
+                status="pending",
+            ),
+        ]
+        for kwargs in invalid_appointments:
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(IntegrityError):
+                    db.session.add(
+                        Appointment(
+                            customer_id=customer.id,
+                            stylist_id=stylist.id,
+                            service_id=service.id,
+                            workstation_id=chair.id,
+                            **kwargs,
+                        )
+                    )
+                    db.session.flush()
+                db.session.rollback()
+
+    def test_slot_allocation_dual_unique_constraints_enforce_stylist_and_workstation(self):
+        customer = self._user("slot-customer", "customer")
+        stylist1 = self._user("slot-stylist-1", "stylist")
+        stylist2 = self._user("slot-stylist-2", "stylist")
+        service = Service(
+            name="Cut",
+            description="Cut",
+            price_minor=2500,
+            duration_minutes=30,
+            required_workstation_type="chair",
+        )
+        chair1 = Workstation(label="Chair 1", workstation_type="chair")
+        chair2 = Workstation(label="Chair 2", workstation_type="chair")
+        db.session.add_all([service, chair1, chair2])
+        db.session.flush()
+
+        start = datetime(2030, 3, 1, 10, 0)
+        appt1 = Appointment(
+            customer=customer,
+            stylist=stylist1,
+            service=service,
+            workstation=chair1,
+            starts_at=start,
+            ends_at=start + timedelta(minutes=30),
+            agreed_price_minor=2500,
+            status="confirmed",
+        )
+        appt2 = Appointment(
+            customer=customer,
+            stylist=stylist2,
+            service=service,
+            workstation=chair2,
+            starts_at=start,
+            ends_at=start + timedelta(minutes=30),
+            agreed_price_minor=2500,
+            status="confirmed",
+        )
+        db.session.add_all([appt1, appt2])
+        db.session.flush()
+        db.session.add(
+            SlotAllocation(
+                appointment_id=appt1.id,
+                stylist_id=stylist1.id,
+                workstation_id=chair1.id,
+                slot_start=start,
+            )
+        )
+        db.session.commit()
+
+        # Same stylist + same slot on a different chair violates stylist uniqueness.
+        with self.assertRaises(IntegrityError):
+            db.session.add(
+                SlotAllocation(
+                    appointment_id=appt2.id,
+                    stylist_id=stylist1.id,
+                    workstation_id=chair2.id,
+                    slot_start=start,
+                )
+            )
+            db.session.flush()
+        db.session.rollback()
+
+        # Different stylist + same slot on the same chair violates workstation uniqueness.
+        with self.assertRaises(IntegrityError):
+            db.session.add(
+                SlotAllocation(
+                    appointment_id=appt2.id,
+                    stylist_id=stylist2.id,
+                    workstation_id=chair1.id,
+                    slot_start=start,
+                )
+            )
+            db.session.flush()
+        db.session.rollback()
+
+        # Different stylist + different chair at the same time is allowed.
+        db.session.add(
+            SlotAllocation(
+                appointment_id=appt2.id,
+                stylist_id=stylist2.id,
+                workstation_id=chair2.id,
+                slot_start=start,
+            )
+        )
+        db.session.commit()
+
+    def test_sqlite_foreign_keys_block_orphan_inserts_and_referenced_deletes(self):
+        self.assertEqual(db.session.execute(text("PRAGMA foreign_keys")).scalar(), 1)
+
+        with self.assertRaises(IntegrityError):
+            db.session.add(
+                WorkingShift(
+                    stylist_id=99999,
+                    work_date=date(2030, 4, 1),
+                    start_time=time(9, 0),
+                    end_time=time(17, 0),
+                )
+            )
+            db.session.flush()
+        db.session.rollback()
+
+        customer = self._user("fk-customer", "customer")
+        stylist = self._user("fk-stylist", "stylist")
+        service = Service(
+            name="FK Cut",
+            description="Referenced service",
+            price_minor=2500,
+            duration_minutes=30,
+            required_workstation_type="chair",
+        )
+        chair = Workstation(label="FK Chair", workstation_type="chair")
+        db.session.add_all([service, chair])
+        db.session.flush()
+        start = datetime(2030, 4, 1, 10, 0)
+        db.session.add(
+            Appointment(
+                customer_id=customer.id,
+                stylist_id=stylist.id,
+                service_id=service.id,
+                workstation_id=chair.id,
+                starts_at=start,
+                ends_at=start + timedelta(minutes=30),
+                agreed_price_minor=2500,
+                status="completed",
+            )
+        )
+        db.session.commit()
+
+        for model, record_id in (
+            (User, customer.id),
+            (User, stylist.id),
+            (Workstation, chair.id),
+            (Service, service.id),
+        ):
+            with self.subTest(table=model.__tablename__, id=record_id):
+                with self.assertRaises(IntegrityError):
+                    db.session.execute(delete(model).where(model.id == record_id))
+                    db.session.flush()
+                db.session.rollback()
+
+    def test_staff_service_composite_primary_key_blocks_duplicate_skill_link(self):
+        stylist = self._user("dup-skill-stylist", "stylist")
+        service1 = Service(
+            name="Cut 1",
+            description="First service",
+            price_minor=2500,
+            duration_minutes=30,
+            required_workstation_type="chair",
+        )
+        service2 = Service(
+            name="Cut 2",
+            description="Second service",
+            price_minor=3000,
+            duration_minutes=30,
+            required_workstation_type="chair",
+        )
+        db.session.add_all([service1, service2])
+        db.session.flush()
+        db.session.add(StaffService(stylist_id=stylist.id, service_id=service1.id))
+        db.session.commit()
+
+        with self.assertRaises(IntegrityError):
+            db.session.add(StaffService(stylist_id=stylist.id, service_id=service1.id))
+            db.session.flush()
+        db.session.rollback()
+
+        db.session.add(StaffService(stylist_id=stylist.id, service_id=service2.id))
         db.session.commit()
 
 
@@ -597,3 +915,167 @@ class SeedPreservationTests(unittest.TestCase):
             self.assertIn("The email or password is incorrect.", bad_login_html)
         finally:
             self._dispose_app(app)
+
+
+class ResponseContractTests(unittest.TestCase):
+    def setUp(self):
+        self.app = create_app({
+            "TESTING": True,
+            "SECRET_KEY": "isolated-response-contract-test",
+            "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+        })
+        with self.app.app_context():
+            db.create_all()
+            self.addCleanup(db.engine.dispose)
+
+        @self.app.get("/_test/error/<int:code>")
+        def trigger_http_error(code):
+            abort(code)
+
+        @self.app.get("/_test/protected")
+        def protected_stub():
+            abort(401)
+
+        self.client = self.app.test_client()
+
+    def test_api_paths_always_return_json_even_without_accept_header(self):
+        html_accept = {"Accept": "text/html,application/xhtml+xml"}
+
+        unauthed_slots = self.client.get("/api/slots", headers=html_accept)
+        self.assertEqual(unauthed_slots.status_code, 401)
+        self.assertEqual(unauthed_slots.mimetype, "application/json")
+        self.assertEqual(
+            unauthed_slots.get_json(),
+            {
+                "error": "AUTH_REQUIRED",
+                "message": "Authentication is required.",
+                "login_url": "/auth/login",
+            },
+        )
+
+        missing_api = self.client.get("/api/does-not-exist", headers=html_accept)
+        self.assertEqual(missing_api.status_code, 404)
+        self.assertEqual(missing_api.mimetype, "application/json")
+        self.assertEqual(missing_api.get_json()["error"], "NOT_FOUND")
+
+    def test_wants_json_recognizes_xhr_json_body_and_accept_header(self):
+        for label, headers in (
+            ("accept", {"Accept": "application/json"}),
+            ("xhr", {"X-Requested-With": "XMLHttpRequest"}),
+            ("json_content_type", {"Content-Type": "application/json"}),
+        ):
+            with self.subTest(trigger=label):
+                res = self.client.get("/_test/missing-json-route", headers=headers)
+                self.assertEqual(res.status_code, 404)
+                self.assertEqual(res.mimetype, "application/json")
+                self.assertEqual(res.get_json()["error"], "NOT_FOUND")
+
+        json_post_missing = self.client.post("/_test/missing-json-route", json={"probe": True})
+        self.assertEqual(json_post_missing.status_code, 404)
+        self.assertEqual(json_post_missing.mimetype, "application/json")
+        self.assertEqual(json_post_missing.get_json()["error"], "NOT_FOUND")
+
+        json_post_no_csrf = self.client.post("/auth/login", json={"email": "a@example.com"})
+        self.assertEqual(json_post_no_csrf.status_code, 400)
+        self.assertEqual(json_post_no_csrf.mimetype, "application/json")
+        self.assertEqual(json_post_no_csrf.get_json()["error"], "CSRF_FAILED")
+
+        browser_missing = self.client.get("/_test/missing-html-route", headers={"Accept": "text/html"})
+        self.assertEqual(browser_missing.status_code, 404)
+        self.assertEqual(browser_missing.mimetype, "text/html")
+
+    def test_html_http_errors_render_styled_error_pages_with_exact_status_codes(self):
+        for status_code in (400, 403, 404, 405, 409, 429):
+            with self.subTest(status=status_code):
+                res = self.client.get(
+                    f"/_test/error/{status_code}",
+                    headers={"Accept": "text/html"},
+                )
+                self.assertEqual(res.status_code, status_code)
+                self.assertEqual(res.mimetype, "text/html")
+                html = res.get_data(as_text=True)
+                self.assertIn('class="error-page"', html)
+                self.assertIn('href="/static/css/app.css"', html)
+                self.assertNotIn("Traceback", html)
+
+        get_logout = self.client.get("/auth/logout", headers={"Accept": "text/html"})
+        self.assertEqual(get_logout.status_code, 405)
+        self.assertIn('class="error-page"', get_logout.get_data(as_text=True))
+
+    def test_html_csrf_error_renders_dedicated_expired_form_template(self):
+        response = self.client.post(
+            "/auth/login",
+            data={"email": "customer1@example.com", "password": "SalonDemo123!"},
+            headers={"Accept": "text/html"},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.mimetype, "text/html")
+        html = response.get_data(as_text=True)
+        self.assertIn("Request expired", html)
+        self.assertIn('href="/auth/login"', html)
+        self.assertNotIn("Traceback", html)
+
+    def test_json_http_errors_use_stable_error_codes_and_never_leak_internals(self):
+        expected = [
+            (400, "BAD_REQUEST"),
+            (401, "AUTH_REQUIRED"),
+            (403, "FORBIDDEN"),
+            (404, "NOT_FOUND"),
+            (405, "METHOD_NOT_ALLOWED"),
+            (409, "CONFLICT"),
+            (429, "RATE_LIMITED"),
+        ]
+        headers = {"Accept": "application/json"}
+        for status_code, error_code in expected:
+            with self.subTest(status=status_code):
+                res = self.client.get(f"/_test/error/{status_code}", headers=headers)
+                self.assertEqual(res.status_code, status_code)
+                self.assertEqual(res.mimetype, "application/json")
+                payload = res.get_json()
+                self.assertEqual(payload["error"], error_code)
+                self.assertTrue(payload["message"])
+                self.assertNotIn("Traceback", res.get_data(as_text=True))
+
+    def test_unhandled_500_exception_hides_traceback_and_sql_in_both_html_and_json(self):
+        app = create_app({
+            "TESTING": False,
+            "PROPAGATE_EXCEPTIONS": False,
+            "SECRET_KEY": "isolated-500-contract-test",
+            "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+        })
+        app.logger.disabled = True
+        try:
+            with app.app_context():
+                db.create_all()
+
+            @app.get("/_test/boom")
+            def html_boom():
+                raise RuntimeError("secret SQL sqlite:///salon.sqlite3 failure")
+
+            @app.get("/api/_test/boom")
+            def api_boom():
+                raise RuntimeError("secret SQL sqlite:///salon.sqlite3 failure")
+
+            client = app.test_client()
+
+            html_res = client.get("/_test/boom", headers={"Accept": "text/html"})
+            self.assertEqual(html_res.status_code, 500)
+            self.assertEqual(html_res.mimetype, "text/html")
+            html_body = html_res.get_data(as_text=True)
+            self.assertIn('class="error-page"', html_body)
+            for forbidden in ("secret SQL", "salon.sqlite3", "RuntimeError", "Traceback"):
+                self.assertNotIn(forbidden, html_body)
+
+            json_res = client.get("/api/_test/boom")
+            self.assertEqual(json_res.status_code, 500)
+            self.assertEqual(json_res.mimetype, "application/json")
+            self.assertEqual(
+                json_res.get_json(),
+                {"error": "SERVER_ERROR", "message": "An unexpected server error occurred."},
+            )
+            for forbidden in ("secret SQL", "salon.sqlite3", "RuntimeError", "Traceback"):
+                self.assertNotIn(forbidden, json_res.get_data(as_text=True))
+        finally:
+            with app.app_context():
+                db.session.remove()
+                db.engine.dispose()
