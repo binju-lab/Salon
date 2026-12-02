@@ -1,0 +1,5 @@
+{# Shared display macro for role-prefixed account numbers in admin tables. #}
+{% macro account_no(role, id) -%}
+{%- set prefixes = {'admin': 'AD', 'stylist': 'ST', 'customer': 'CU'} -%}
+{{ prefixes.get(role, 'ID') }}-{{ '%02d' % (id | int) }}
+{%- endmacro %}
