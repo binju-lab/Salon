@@ -2,5 +2,5 @@
     the screen shows a role prefix so the same number cannot mean two things. #}
 {% macro account_no(role, id) -%}
 {%- set prefix = {"admin": "A", "stylist": "S", "customer": "C"}.get(role, "U") -%}
-{{ prefix }}-{{ "%02d" % id }}
+{{ prefix }}-{{ "%02d" % (id | int) }}
 {%- endmacro %}
