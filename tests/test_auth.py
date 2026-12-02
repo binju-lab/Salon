@@ -2,6 +2,9 @@
 
 from datetime import datetime, timedelta
 from html.parser import HTMLParser
+import os
+from pathlib import Path
+import tempfile
 import unittest
 from unittest import mock
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -760,3 +763,199 @@ class AuthenticationTests(unittest.TestCase):
         ):
             with self.subTest(unsafe=unsafe):
                 self.assertFalse(is_safe_next(unsafe))
+
+    def test_auth_state_reports_anonymous_authenticated_and_mid_session_deactivation(self):
+        user_id, email = self._add_user("State Customer", "customer")
+
+        anon_res = self.client.get("/auth/state")
+        self.assertEqual(anon_res.status_code, 200)
+        self.assertEqual(anon_res.get_json(), {"authenticated": False, "active": True})
+
+        self.assertEqual(self._login(email).status_code, 302)
+        authed_res = self.client.get("/auth/state")
+        self.assertEqual(authed_res.status_code, 200)
+        authed_payload = authed_res.get_json()
+        self.assertEqual(
+            authed_payload,
+            {
+                "authenticated": True,
+                "active": True,
+                "name": "State Customer",
+                "email": email,
+            },
+        )
+        self.assertNotIn("password_hash", authed_payload)
+
+        # Deactivating mid-session makes /auth/state report active=False with identity details.
+        with self.app.app_context():
+            db.session.get(User, user_id).is_active = False
+            db.session.commit()
+
+        blocked_res = self.client.get("/auth/state")
+        self.assertEqual(blocked_res.status_code, 200)
+        self.assertEqual(
+            blocked_res.get_json(),
+            {
+                "authenticated": False,
+                "active": False,
+                "name": "State Customer",
+                "email": email,
+            },
+        )
+
+        # Reactivating clears the active=False warning (and a logged-out session
+        # carrying only blocked_account_id falls back to anonymous active=True).
+        with self.app.app_context():
+            db.session.get(User, user_id).is_active = True
+            db.session.commit()
+
+        recovered_res = self.client.get("/auth/state")
+        self.assertEqual(recovered_res.status_code, 200)
+        self.assertTrue(recovered_res.get_json()["active"])
+
+        with self.client.session_transaction() as sess:
+            sess.pop("_user_id", None)
+            sess["blocked_account_id"] = user_id
+
+        cleared_res = self.client.get("/auth/state")
+        self.assertEqual(cleared_res.status_code, 200)
+        self.assertEqual(cleared_res.get_json(), {"authenticated": False, "active": True})
+
+    def test_auth_state_reports_unauthenticated_after_logout_and_idle_expiry(self):
+        _, email = self._add_user("Idle Customer", "customer")
+        self.assertEqual(self._login(email).status_code, 302)
+        self.assertTrue(self.client.get("/auth/state").get_json()["authenticated"])
+
+        self.assertEqual(self._post_form("/auth/logout", form_path="/").status_code, 302)
+        self.assertEqual(
+            self.client.get("/auth/state").get_json(),
+            {"authenticated": False, "active": True},
+        )
+
+        # Log in with normal 2h lifetime, then expire the permanent session window.
+        expired_app = create_app({
+            "TESTING": True,
+            "SECRET_KEY": "isolated-idle-expiry-test",
+            "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+        })
+        try:
+            self.assertEqual(expired_app.config["PERMANENT_SESSION_LIFETIME"], timedelta(hours=2))
+            with expired_app.app_context():
+                db.create_all()
+                user = User(name="Expired User", email="expired@example.com", role="customer")
+                user.set_password(DEMO_PASSWORD)
+                db.session.add(user)
+                db.session.commit()
+
+            client = expired_app.test_client()
+            login_page = client.get("/auth/login")
+            parser = CsrfFieldParser()
+            parser.feed(login_page.get_data(as_text=True))
+            self.assertTrue(parser.token)
+            res = client.post(
+                "/auth/login",
+                data={
+                    "csrf_token": parser.token,
+                    "email": "expired@example.com",
+                    "password": DEMO_PASSWORD,
+                },
+            )
+            self.assertEqual(res.status_code, 302)
+            self.assertTrue(client.get("/auth/state").get_json()["authenticated"])
+
+            expired_app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(seconds=-1)
+            self.assertEqual(
+                client.get("/auth/state").get_json(),
+                {"authenticated": False, "active": True},
+            )
+        finally:
+            with expired_app.app_context():
+                db.session.remove()
+                db.engine.dispose()
+
+    def test_secret_key_persists_across_dev_restarts_and_is_required_in_production(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_uri = f"sqlite:///{(Path(tmpdir) / 'restart.sqlite3').as_posix()}"
+            clean_env = {
+                k: v for k, v in os.environ.items()
+                if k not in ("SECRET_KEY", "FLASK_ENV", "SALON_ENV")
+            }
+            with mock.patch.dict(os.environ, clean_env, clear=True):
+                app1 = create_app(
+                    {"TESTING": True, "SQLALCHEMY_DATABASE_URI": db_uri},
+                    instance_path=tmpdir,
+                )
+                try:
+                    with app1.app_context():
+                        db.create_all()
+                        user = User(
+                            name="Restart User",
+                            email="restart@example.com",
+                            role="customer",
+                        )
+                        user.set_password(DEMO_PASSWORD)
+                        db.session.add(user)
+                        db.session.commit()
+
+                    client1 = app1.test_client()
+                    page = client1.get("/auth/login")
+                    parser = CsrfFieldParser()
+                    parser.feed(page.get_data(as_text=True))
+                    login_res = client1.post(
+                        "/auth/login",
+                        data={
+                            "csrf_token": parser.token,
+                            "email": "restart@example.com",
+                            "password": DEMO_PASSWORD,
+                        },
+                    )
+                    self.assertEqual(login_res.status_code, 302)
+                    session_cookie = client1.get_cookie("session")
+                    self.assertIsNotNone(session_cookie)
+                finally:
+                    with app1.app_context():
+                        db.session.remove()
+                        db.engine.dispose()
+
+                # Second create_app simulates a server restart reading the same instance_path.
+                app2 = create_app(
+                    {"TESTING": True, "SQLALCHEMY_DATABASE_URI": db_uri},
+                    instance_path=tmpdir,
+                )
+                try:
+                    self.assertEqual(app1.config["SECRET_KEY"], app2.config["SECRET_KEY"])
+                    self.assertTrue((Path(tmpdir) / ".secret_key").is_file())
+                    client2 = app2.test_client()
+                    client2.set_cookie("session", session_cookie.value)
+                    state_res = client2.get("/auth/state")
+                    self.assertEqual(state_res.status_code, 200)
+                    self.assertTrue(state_res.get_json()["authenticated"])
+                    self.assertEqual(state_res.get_json()["email"], "restart@example.com")
+                finally:
+                    with app2.app_context():
+                        db.session.remove()
+                        db.engine.dispose()
+
+            # Explicit SECRET_KEY env var overrides the persisted dev key.
+            with mock.patch.dict(
+                os.environ, {**clean_env, "SECRET_KEY": "explicit-env-secret"}, clear=True
+            ):
+                app_env = create_app(
+                    {"TESTING": True, "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:"},
+                    instance_path=tmpdir,
+                )
+                try:
+                    self.assertEqual(app_env.config["SECRET_KEY"], "explicit-env-secret")
+                finally:
+                    with app_env.app_context():
+                        db.session.remove()
+                        db.engine.dispose()
+
+            # Production mode without SECRET_KEY must fail fast.
+            for env_var in ("SALON_ENV", "FLASK_ENV"):
+                with self.subTest(env_var=env_var):
+                    with mock.patch.dict(
+                        os.environ, {**clean_env, env_var: "production"}, clear=True
+                    ):
+                        with self.assertRaises(RuntimeError):
+                            create_app(instance_path=tmpdir)

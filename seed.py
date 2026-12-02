@@ -145,9 +145,18 @@ def add_demo_data(password, work_date, now=None):
         duration_minutes=60,
         required_workstation_type="colour",
     )
-    chair = Workstation(label="Chair 1", workstation_type="chair")
-    colour_station = Workstation(label="Colour Station 1", workstation_type="colour")
-    db.session.add_all([haircut, colouring, chair, colour_station])
+    chairs = [
+        Workstation(label="Chair 1", workstation_type="chair"),
+        Workstation(label="Chair 2", workstation_type="chair"),
+        Workstation(label="Chair 3", workstation_type="chair"),
+    ]
+    colour_stations = [
+        Workstation(label="Colour Station 1", workstation_type="colour"),
+        Workstation(label="Colour Station 2", workstation_type="colour"),
+    ]
+    chair = chairs[0]
+    colour_station = colour_stations[0]
+    db.session.add_all([haircut, colouring, *chairs, *colour_stations])
 
     soon_start = _soon_appointment_start(now)
     soon_end = soon_start + timedelta(minutes=haircut.duration_minutes)

@@ -916,6 +916,68 @@ class SeedPreservationTests(unittest.TestCase):
         finally:
             self._dispose_app(app)
 
+    def test_seed_creates_multiple_workstations_allowing_parallel_stylist_bookings(self):
+        app = self._make_isolated_app("isolated-seed-workstations-test")
+        try:
+            runner = app.test_cli_runner()
+            with mock.patch.dict(os.environ, {"SEED_PASSWORD": ""}, clear=False):
+                self.assertEqual(runner.invoke(args=["seed"]).exit_code, 0)
+
+            with app.app_context():
+                stations = db.session.scalars(
+                    select(Workstation).order_by(Workstation.workstation_type, Workstation.label)
+                ).all()
+                chairs = [ws.label for ws in stations if ws.workstation_type == "chair"]
+                colours = [ws.label for ws in stations if ws.workstation_type == "colour"]
+                self.assertEqual(chairs, ["Chair 1", "Chair 2", "Chair 3"])
+                self.assertEqual(colours, ["Colour Station 1", "Colour Station 2"])
+                haircut = db.session.scalar(select(Service).where(Service.name == "Haircut"))
+                stylist1 = db.session.scalar(select(User).where(User.email == "stylist1@example.com"))
+                stylist2 = db.session.scalar(select(User).where(User.email == "stylist2@example.com"))
+                service_id, s1_id, s2_id = haircut.id, stylist1.id, stylist2.id
+
+            admin_client, res = self._login_as(app, "admin@example.com", DEFAULT_DEMO_PASSWORD)
+            self.assertEqual(res.status_code, 302)
+            ws_page = admin_client.get("/admin/workstations")
+            self.assertEqual(ws_page.status_code, 200)
+            ws_html = ws_page.get_data(as_text=True)
+            for label in ("Chair 1", "Chair 2", "Chair 3", "Colour Station 1", "Colour Station 2"):
+                self.assertIn(label, ws_html)
+
+            # Both stylists can take a Haircut at the exact same slot on separate chairs.
+            target_day = (datetime.now().date() + timedelta(days=2)).isoformat()
+            c1, r1 = self._login_as(app, "customer1@example.com", DEFAULT_DEMO_PASSWORD)
+            c2, r2 = self._login_as(app, "customer2@example.com", DEFAULT_DEMO_PASSWORD)
+            self.assertEqual((r1.status_code, r2.status_code), (302, 302))
+
+            for client, stylist_id in ((c1, s1_id), (c2, s2_id)):
+                book_page = client.get(f"/book?service_id={service_id}&stylist_id={stylist_id}")
+                self.assertEqual(book_page.status_code, 200)
+                parser = _CsrfTokenParser()
+                parser.feed(book_page.get_data(as_text=True))
+                self.assertTrue(parser.token)
+                booked = client.post(
+                    "/book",
+                    data={
+                        "csrf_token": parser.token,
+                        "service_id": str(service_id),
+                        "stylist_id": str(stylist_id),
+                        "date": target_day,
+                        "start": "10:00",
+                    },
+                )
+                self.assertEqual(booked.status_code, 303)
+
+            with app.app_context():
+                target_start = datetime.combine(datetime.now().date() + timedelta(days=2), time(10, 0))
+                parallel_appts = db.session.scalars(
+                    select(Appointment).where(Appointment.starts_at == target_start)
+                ).all()
+                self.assertEqual(len(parallel_appts), 2)
+                self.assertEqual(len({appt.workstation_id for appt in parallel_appts}), 2)
+        finally:
+            self._dispose_app(app)
+
 
 class ResponseContractTests(unittest.TestCase):
     def setUp(self):
