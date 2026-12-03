@@ -1,6 +1,7 @@
-from flask import Blueprint, abort, redirect, render_template, request, url_for
+from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
 from flask_wtf import FlaskForm
-from wtforms import HiddenField, IntegerField, SelectField, StringField, SubmitField
+from wtforms import DateField, DateTimeLocalField, HiddenField, IntegerField, SelectField, StringField, SubmitField, TimeField
+from wtforms.widgets import DateInput, DateTimeInput, TimeInput
 from wtforms.validators import DataRequired, NumberRange
 from auth import roles_required
 from models import Appointment, Service, StaffService, Unavailability, User, WorkingShift, Workstation
@@ -62,15 +63,17 @@ def unavailability():
 def overview():
     return render_template('admin/adminOverview.html',user=getCurrentAdmin(),appointments=getOverview())
 
-
+# service -----------------------------------------------------------------------------------
+# service添加跳转
 @admin.get('/services/new')
 @roles_required("admin")
 def addService():
-    newid = db.session.query(db.func.max(Service.id)).scalar()+1
+    # newid = db.session.query(db.func.max(Service.id)).scalar()+1
     form = ServiceForm(obj=None)
-    form.id.data = newid
+    form.id.data = nextId(Service)
     return render_template('admin/editService.html',user=getCurrentAdmin(),form=form,op="add")
 
+# service编辑跳转
 @admin.get('/services/<id>/edit')
 @roles_required("admin")
 def editService(id):
@@ -79,6 +82,7 @@ def editService(id):
     form.id.data = id
     return render_template('admin/editService.html',user=getCurrentAdmin(),form=form,op="edit")
 
+# service表单提交
 @admin.post('/services/<id>/<op>')
 @roles_required("admin")
 def submitService(id,op):
@@ -96,11 +100,12 @@ def submitService(id,op):
         match op:
             case "add":
                 db.session.add(data)
+                db.session.commit()
                 return redirect(url_for('admin.services'))
             case "edit":
                 ser = db.session.query(Service).get({"id":int(id)})
-                ser.name = data.id
-                ser.description = data.name
+                ser.name = data.name
+                ser.description = data.description
                 ser.price_minor = data.price_minor
                 ser.duration_minutes = data.duration_minutes
                 ser.required_workstation_type = data.required_workstation_type
@@ -112,8 +117,7 @@ def submitService(id,op):
     else:
         return render_template('admin/editService.html',user=getCurrentAdmin(),form=form,op=op)
 
-    
-
+# service表单 
 class ServiceForm(FlaskForm):
     id = HiddenField()
     name = StringField('name', validators=[DataRequired()])
@@ -134,5 +138,335 @@ class ServiceForm(FlaskForm):
     )
     submit = SubmitField('submit', render_kw={'class': 'btn btn-primary'})
 
+# service切换
+@admin.post('/services/<id>/toggle')
+@roles_required("admin")
+def toggleService(id):
+    service = db.session.query(Service).get({"id":int(id)})
+    service.is_active = service.is_active == False
+    db.session.commit()
 
+    return jsonify({
+        "message": "the service is toggled",
+        "redirect_url": "/admin/services"})
 
+# staff-service (add only) -----------------------------------------------------------------------------------
+# staff-servicet添加跳转
+@admin.get('/staff-services/new')
+@roles_required("admin")
+def addStaffService():
+    form = StaffServiceForm(obj=None)
+    form.stylist_id.choices = getStylistOptions()
+    form.service_id.choices = getServiceOptions()
+    return render_template('admin/editStaffService.html', user=getCurrentAdmin(), form=form, op="add")
+
+# staff-service表单提交
+@admin.post('/staff-services/<op>')
+@roles_required("admin")
+def submitStaffService(op):
+    print("staff service operation: " + op)
+    form = StaffServiceForm()
+    form.stylist_id.choices = getStylistOptions()
+    form.service_id.choices = getServiceOptions()
+    if form.validate_on_submit():
+        match op:
+            case "add":
+                data = StaffService(
+                    stylist_id=int(form.stylist_id.data),
+                    service_id=int(form.service_id.data),
+                )
+                db.session.add(data)
+                db.session.commit()
+                return redirect(url_for('admin.staff_services'))
+            case _:
+                abort(400, description=f"Unknown operation: {op}")
+    else:
+        return render_template('admin/editStaffService.html', user=getCurrentAdmin(), form=form, op=op)
+
+# staff-service表单
+class StaffServiceForm(FlaskForm):
+    stylist_id = SelectField('stylist', choices=[('', '')], validators=[DataRequired()])
+    service_id = SelectField('service', choices=[('', '')], validators=[DataRequired()])
+    submit = SubmitField('submit', render_kw={'class': 'btn btn-primary'})
+
+# staff-service删除
+@admin.post('/staff-services/<stylistId>/<serviceId>/delete')
+@roles_required("admin")
+def deleteStaffService(stylistId,serviceId):
+    staffservice = db.session.query(StaffService).get({"stylist_id":int(stylistId),"service_id":int(serviceId)})
+    message = "staff-service deletion failed"
+    if staffservice:
+        db.session.delete(staffservice)
+        db.session.commit()
+        message = "the staff-service is deleted"
+
+    return jsonify({
+        "message": message,
+        "redirect_url": "/admin/staff-services"})
+
+# workstation -----------------------------------------------------------------------------------
+# workstation添加跳转
+@admin.get('/workstations/new')
+@roles_required("admin")
+def addWorkstation():
+    form = WorkstationForm(obj=None)
+    form.id.data = nextId(Workstation)
+    return render_template('admin/editWorkstation.html', user=getCurrentAdmin(), form=form, op="add")
+
+# workstation编辑跳转
+@admin.get('/workstations/<id>/edit')
+@roles_required("admin")
+def editWorkstation(id):
+    workstation = db.session.query(Workstation).get({"id": int(id)})
+    form = WorkstationForm(obj=workstation)
+    form.id.data = id
+    return render_template('admin/editWorkstation.html', user=getCurrentAdmin(), form=form, op="edit")
+
+# workstation表单提交
+@admin.post('/workstations/<id>/<op>')
+@roles_required("admin")
+def submitWorkstation(id, op):
+    print("workstation operation: " + op)
+    form = WorkstationForm()
+    if form.validate_on_submit():
+        data = Workstation(
+            id=form.id.data,
+            label=form.label.data,
+            workstation_type=form.workstation_type.data,
+            is_active=True)
+        match op:
+            case "add":
+                db.session.add(data)
+                db.session.commit()
+                return redirect(url_for('admin.workstations'))
+            case "edit":
+                ws = db.session.query(Workstation).get({"id": int(id)})
+                ws.label = data.label
+                ws.workstation_type = data.workstation_type
+                db.session.commit()
+                return redirect(url_for('admin.workstations'))
+            case _:
+                abort(400, description=f"Unknown operation: {op}")
+    else:
+        return render_template('admin/editWorkstation.html', user=getCurrentAdmin(), form=form, op=op)
+
+# workstation表单 
+class WorkstationForm(FlaskForm):
+    id = HiddenField()
+    label = StringField('label', validators=[DataRequired()])
+    workstation_type = SelectField(
+        'workstation_type',
+        choices=[('', ''), ('chair', 'chair'), ('colour', 'colour')],
+        validators=[DataRequired()],
+    )
+    submit = SubmitField('submit', render_kw={'class': 'btn btn-primary'})
+
+# workstation切换
+@admin.post('/workstations/<id>/toggle')
+@roles_required("admin")
+def toggleWorkstation(id):
+    workstation = db.session.query(Workstation).get({"id":int(id)})
+    workstation.is_active = workstation.is_active == False
+    db.session.commit()
+
+    return jsonify({
+        "message": "the workstation is toggled",
+        "redirect_url": "/admin/workstations"})
+
+# working shift -----------------------------------------------------------------------------------
+# working shift添加跳转
+@admin.get('/shifts/new')
+@roles_required("admin")
+def addShift():
+    form = ShiftForm(obj=None)
+    form.id.data = nextId(WorkingShift)
+    form.stylist_id.choices = getStylistOptions()
+    return render_template('admin/editShift.html', user=getCurrentAdmin(), form=form, op="add")
+
+# working shift编辑跳转
+@admin.get('/shifts/<id>/edit')
+@roles_required("admin")
+def editShift(id):
+    shift = db.session.query(WorkingShift).get({"id": int(id)})
+    form = ShiftForm(obj=shift)
+    form.id.data = id
+    form.stylist_id.choices = getStylistOptions()
+    return render_template('admin/editShift.html', user=getCurrentAdmin(), form=form, op="edit")
+
+# working shift表单提交
+@admin.post('/shifts/<id>/<op>')
+@roles_required("admin")
+def submitShift(id, op):
+    print("shift operation: " + op)
+    form = ShiftForm()
+    form.stylist_id.choices = getStylistOptions()
+    if form.validate_on_submit():
+        data = WorkingShift(
+            id=form.id.data,
+            stylist_id=int(form.stylist_id.data),
+            work_date=form.work_date.data,
+            start_time=form.start_time.data,
+            end_time=form.end_time.data)
+        match op:
+            case "add":
+                db.session.add(data)
+                db.session.commit()
+                return redirect(url_for('admin.shifts'))
+            case "edit":
+                sh = db.session.query(WorkingShift).get({"id": int(id)})
+                sh.stylist_id = data.stylist_id
+                sh.work_date = data.work_date
+                sh.start_time = data.start_time
+                sh.end_time = data.end_time
+                db.session.commit()
+                return redirect(url_for('admin.shifts'))
+            case _:
+                abort(400, description=f"Unknown operation: {op}")
+    else:
+        return render_template('admin/editShift.html', user=getCurrentAdmin(), form=form, op=op)
+
+# working shift表单 
+class ShiftForm(FlaskForm):
+    id = HiddenField()
+    stylist_id = SelectField('stylist', choices=[('', '')], validators=[DataRequired()])
+    work_date = DateField(
+        'work_date',
+        format='%Y-%m-%d',
+        validators=[DataRequired()],
+        widget=DateInput(),
+    )
+    start_time = TimeField(
+        'start_time',
+        format='%H:%M',
+        validators=[DataRequired()],
+        widget=TimeInput(),
+    )
+    end_time = TimeField(
+        'end_time',
+        format='%H:%M',
+        validators=[DataRequired()],
+        widget=TimeInput(),
+    )
+    submit = SubmitField('submit', render_kw={'class': 'btn btn-primary'})
+
+# shift删除
+@admin.post('/shifts/<id>/delete')
+@roles_required("admin")
+def deleteShift(id):
+    shift = db.session.query(WorkingShift).get({"id":int(id)})
+    message = ""
+    if shift:
+        db.session.delete(shift)
+        db.session.commit()
+        message = "the shift is deleted"
+
+    return jsonify({
+        "message": message,
+        "redirect_url": "/admin/shifts"})
+
+# unavailability -----------------------------------------------------------------------------------
+# unavailability添加跳转
+@admin.get('/unavailability/new')
+@roles_required("admin")
+def addUnavailability():
+    form = UnavailabilityForm(obj=None)
+    form.id.data = nextId(Unavailability)
+    form.stylist_id.choices = getStylistOptions()
+    return render_template('admin/editUnavailability.html', user=getCurrentAdmin(), form=form, op="add")
+
+# unavailability编辑跳转
+@admin.get('/unavailability/<id>/edit')
+@roles_required("admin")
+def editUnavailability(id):
+    unavailability = db.session.query(Unavailability).get({"id": int(id)})
+    form = UnavailabilityForm(obj=unavailability)
+    form.id.data = id
+    form.stylist_id.choices = getStylistOptions()
+    return render_template('admin/editUnavailability.html', user=getCurrentAdmin(), form=form, op="edit")
+
+# unavailability表单提交
+@admin.post('/unavailability/<id>/<op>')
+@roles_required("admin")
+def submitUnavailability(id, op):
+    print("unavailability operation: " + op)
+    form = UnavailabilityForm()
+    form.stylist_id.choices = getStylistOptions()
+    if form.validate_on_submit():
+        data = Unavailability(
+            id=form.id.data,
+            stylist_id=int(form.stylist_id.data),
+            starts_at=form.starts_at.data,
+            ends_at=form.ends_at.data,
+            reason=form.reason.data)
+        match op:
+            case "add":
+                db.session.add(data)
+                db.session.commit()
+                return redirect(url_for('admin.unavailability'))
+            case "edit":
+                ua = db.session.query(Unavailability).get({"id": int(id)})
+                ua.stylist_id = data.stylist_id
+                ua.starts_at = data.starts_at
+                ua.ends_at = data.ends_at
+                ua.reason = data.reason
+                db.session.commit()
+                return redirect(url_for('admin.unavailability'))
+            case _:
+                abort(400, description=f"Unknown operation: {op}")
+    else:
+        return render_template('admin/editUnavailability.html', user=getCurrentAdmin(), form=form, op=op)
+
+# unavailability表单
+class UnavailabilityForm(FlaskForm):
+    id = HiddenField()
+    stylist_id = SelectField('stylist', choices=[('', '')], validators=[DataRequired()])
+    starts_at = DateTimeLocalField(
+        'starts_at',
+        format='%Y-%m-%dT%H:%M',
+        validators=[DataRequired()],
+    )
+    ends_at = DateTimeLocalField(
+        'ends_at',
+        format='%Y-%m-%dT%H:%M',
+        validators=[DataRequired()],
+    )
+    reason = SelectField(
+        'reason',
+        choices=[('', ''), ('break', 'break'), ('leave', 'leave')],
+        validators=[DataRequired()],
+    )
+    submit = SubmitField('submit', render_kw={'class': 'btn btn-primary'})
+
+# unavailability删除
+@admin.post('/unavailability/<id>/delete')
+@roles_required("admin")
+def deleteUnavailability(id):
+    unavailability = db.session.query(Unavailability).get({"id":int(id)})
+    message = ""
+    if unavailability:
+        db.session.delete(unavailability)
+        db.session.commit()
+        message = "the unavailability is deleted"
+
+    return jsonify({
+        "message": message,
+        "redirect_url": "/admin/unavailability"})
+
+# -----------------------------------------------------------------------------------
+
+def getStylistOptions():
+    users = (
+        db.session.query(User)
+        .filter(User.role == "stylist")
+        .order_by(User.name)
+        .all()
+    )
+    return [("", "")] + [(str(u.id), u.name) for u in users]
+
+def getServiceOptions():
+    services = db.session.query(Service).order_by(Service.name).all()
+    return [("", "")] + [(str(s.id), s.name) for s in services]
+
+def nextId(model):
+    max_id = db.session.query(db.func.max(model.id)).scalar()
+    return (max_id or 0) + 1

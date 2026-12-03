@@ -1,0 +1,44 @@
+{#  Role D: Ruizhe Zheng 24107708 — add / edit an unavailability #}
+{% extends "admin/baseAdmin.html" %}
+
+{% block admin_service %}
+<div class="admin-block">
+    <div class="admin-block__head">
+        <h2>{{ "Edit" if op == "edit" else "New" }} unavailability</h2>
+        <a class="btn btn--sm btn--ghost" href="{{ url_for('admin.unavailability') }}">Back to unavailability</a>
+    </div>
+
+    <div class="card card--pad">
+        <form method="post" action="{{ url_for('admin.submitUnavailability', op=op, id=form.id.data) }}" novalidate>
+            {{ form.hidden_tag() }}
+
+            <div class="field">
+                <label for="unavailability-id">Reference</label>
+                <input class="input" id="unavailability-id" type="text" value="{{ form.id.data or '' }}" readonly>
+            </div>
+            {% set fields = [
+                ("stylist_id", "Stylist", form.stylist_id),
+                ("starts_at", "Starts at", form.starts_at),
+                ("ends_at", "Ends at", form.ends_at),
+                ("reason", "Reason", form.reason),
+            ] %}
+            {% for key, label, field in fields %}
+            <div class="field">
+                <label for="{{ field.id }}">{{ label }}</label>
+                {{ field(class_="input") }}
+                {% if field.errors %}
+                <ul class="field-error">
+                    {% for error in field.errors %}<li>{{ error }}</li>{% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+            {% endfor %}
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn--primary">Save</button>
+                <button type="reset" class="btn btn--ghost">Reset</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

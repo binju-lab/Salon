@@ -1,4 +1,4 @@
-{#  Role D: Ruizhe Zheng 24107708 — add / edit a service #}
+{# Role D: Ruizhe Zheng 24107708 — add / edit a service #}
 {% extends "admin/baseAdmin.html" %}
 
 {% block admin_service %}
@@ -18,11 +18,11 @@
             </div>
 
             {% set fields = [
-                ("name", "Name", form.name),
-                ("description", "Description", form.description),
-                ("price_minor", "Price in cents", form.price_minor),
-                ("duration_minutes", "Duration (minutes)", form.duration_minutes),
-                ("required_workstation_type", "Needs", form.required_workstation_type),
+            ("name", "Name", form.name),
+            ("description", "Description", form.description),
+            ("price_minor", "Price in cents", form.price_minor),
+            ("duration_minutes", "Duration (minutes)", form.duration_minutes),
+            ("required_workstation_type", "Needs", form.required_workstation_type),
             ] %}
             {% for key, label, field in fields %}
             <div class="field">

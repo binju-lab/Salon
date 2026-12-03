@@ -6,11 +6,11 @@
 <div class="admin-block">
     <div class="admin-block__head">
         <h2>Shifts</h2>
-        <button type="button" class="btn btn--add">Add a shift</button>
+        <a class="btn btn--add" href="{{ url_for('admin.addShift') }}">Add a shift</a>
     </div>
 
     <div class="table-wrap">
-        <table class="grid">
+        <table class="grid" class="shift-grid">
             <thead>
                 <tr>
                     <th scope="col">Staff id</th>
@@ -29,8 +29,8 @@
                     <td>{{ shift.start_time.strftime("%H:%M") }} – {{ shift.end_time.strftime("%H:%M") }}</td>
                     <td class="is-actions">
                         <div class="actions">
-                            <button type="button" class="btn btn--sm">Edit</button>
-                            <button type="button" class="btn btn--sm btn--danger">Remove</button>
+                            <a class="btn btn--sm" href="{{ url_for('admin.editShift', id=shift.id) }}">Edit</a>
+                            <button type="button" class="btn btn--sm btn--danger" data-id="{{ shift.id }}" data-action="delete-shift">Remove</button>
                         </div>
                     </td>
                 </tr>
