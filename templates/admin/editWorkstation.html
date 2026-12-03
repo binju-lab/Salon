@@ -1,0 +1,42 @@
+{#  Role D: Ruizhe Zheng 24107708 — add / edit a workstation #}
+{% extends "admin/baseAdmin.html" %}
+
+{% block admin_service %}
+<div class="admin-block">
+    <div class="admin-block__head">
+        <h2>{{ "Edit" if op == "edit" else "New" }} workstation</h2>
+        <a class="btn btn--sm btn--ghost" href="{{ url_for('admin.workstations') }}">Back to workstations</a>
+    </div>
+
+    <div class="card card--pad">
+        <form method="post" action="{{ url_for('admin.submitWorkstation', op=op, id=form.id.data) }}" novalidate>
+            {{ form.hidden_tag() }}
+
+            <div class="field">
+                <label for="workstation-id">Reference</label>
+                <input class="input" id="workstation-id" type="text" value="{{ form.id.data or '' }}" readonly>
+            </div>
+            {% set fields = [
+                ("label", "Label", form.label),
+                ("workstation_type", "Type", form.workstation_type),
+            ] %}
+            {% for key, label, field in fields %}
+            <div class="field">
+                <label for="{{ field.id }}">{{ label }}</label>
+                {{ field(class_="input") }}
+                {% if field.errors %}
+                <ul class="field-error">
+                    {% for error in field.errors %}<li>{{ error }}</li>{% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+            {% endfor %}
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn--primary">Save</button>
+                <button type="reset" class="btn btn--ghost">Reset</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

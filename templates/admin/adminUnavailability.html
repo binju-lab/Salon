@@ -1,4 +1,4 @@
-{#  Role D: Ruizhe Zheng 24107708 — unavailability #}
+{# Role D: Ruizhe Zheng 24107708 — unavailability #}
 {% extends "admin/baseAdmin.html" %}
 
 {% from "admin/_macros.html" import account_no %}
@@ -6,11 +6,11 @@
 <div class="admin-block">
     <div class="admin-block__head">
         <h2>Unavailability</h2>
-        <button type="button" class="btn btn--add">Add a block</button>
+        <a class="btn btn--add" href="{{ url_for('admin.addUnavailability') }}">Add a unavailability</a>
     </div>
 
     <div class="table-wrap">
-        <table class="grid">
+        <table class="grid" class="unavailability-grid">
             <thead>
                 <tr>
                     <th scope="col">Staff id</th>
@@ -31,8 +31,9 @@
                     <td>{{ item.reason }}</td>
                     <td class="is-actions">
                         <div class="actions">
-                            <button type="button" class="btn btn--sm">Edit</button>
-                            <button type="button" class="btn btn--sm btn--danger">Remove</button>
+                            <a class="btn btn--sm" href="{{ url_for('admin.editUnavailability', id=item.id) }}">Edit</a>
+                            <button type="button" class="btn btn--sm btn--danger" data-id="{{ item.id }}"
+                                data-action="delete-unavailability">Remove</button>
                         </div>
                     </td>
                 </tr>

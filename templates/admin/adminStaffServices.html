@@ -1,4 +1,4 @@
-{#  Role D: Ruizhe Zheng 24107708 — staff / service links #}
+{# Role D: Ruizhe Zheng 24107708 — staff / service links #}
 {% extends "admin/baseAdmin.html" %}
 
 {% from "admin/_macros.html" import account_no %}
@@ -6,11 +6,11 @@
 <div class="admin-block">
     <div class="admin-block__head">
         <h2>Staff</h2>
-        <button type="button" class="btn btn--add">Add a staff member</button>
+        <a class="btn btn--add" href="{{ url_for('admin.addStaffService') }}">Add a staff-service</a>
     </div>
 
     <div class="table-wrap">
-        <table class="grid staff-table">
+        <table class="grid staff-table" class="staff-service-grid">
             <thead>
                 <tr>
                     <th scope="col">Staff id</th>
@@ -23,33 +23,31 @@
             <tbody>
                 {# One row per stylist: the links for each service are grouped here. #}
                 {% for stylist_id, links in staff_services|groupby("stylist_id") %}
-                <tr data-id="{{ stylist_id }}">
+                {% for link in links %}
+                <tr data-id="{{ stylist_id }}_{{ link.service_id }}">
                     <td>{{ account_no("stylist", stylist_id) }}</td>
-                    <td>{{ links[0].stylist.name }}</td>
+                    <td>{{ link.stylist.name }}</td>
                     <td>
-                        {% if links[0].stylist.is_active %}
+                        {% if link.stylist.is_active %}
                         <span class="badge badge--confirmed">Active</span>
                         {% else %}
                         <span class="badge badge--past">Inactive</span>
                         {% endif %}
                     </td>
                     <td class="is-services">
-                        {% for item in links %}
-                        <span class="service-chip" data-service-id="{{ item.service_id }}">
-                            {{ item.service.name }}
-                            <button type="button" class="service-chip__remove"
-                                    aria-label="Remove {{ item.service.name }}"
-                                    title="Remove {{ item.service.name }}">&times;</button>
+                        <span class="service-chip" data-service-id="{{ link.service_id }}">
+                            {{ link.service.name }}
                         </span>
-                        {% endfor %}
                     </td>
                     <td class="is-actions">
                         <div class="actions">
-                            <button type="button" class="btn btn--sm" data-edit-row>Edit</button>
-                            <button type="button" class="btn btn--sm btn--danger">Remove</button>
+                            <button type="button" class="btn btn--sm btn--danger"
+                                data-id="{{ stylist_id }}_{{ link.service_id }}"
+                                data-action="delete-staff-service">Remove</button>
                         </div>
                     </td>
                 </tr>
+                {% endfor %}
                 {% else %}
                 <tr>
                     <td colspan="5">No staff yet.</td>
@@ -61,14 +59,14 @@
 </div>
 
 <script>
-/* The red crosses only make sense while a row is being edited, so they stay
-   hidden until the row's Edit button is pressed. */
-document.querySelectorAll("[data-edit-row]").forEach(function (button) {
-    button.addEventListener("click", function () {
-        var row = button.closest("tr");
-        var editing = row.classList.toggle("is-editing");
-        button.textContent = editing ? "Done" : "Edit";
+    /* The red crosses only make sense while a row is being edited, so they stay
+       hidden until the row's Edit button is pressed. */
+    document.querySelectorAll("[data-edit-row]").forEach(function (button) {
+        button.addEventListener("click", function () {
+            var row = button.closest("tr");
+            var editing = row.classList.toggle("is-editing");
+            button.textContent = editing ? "Done" : "Edit";
+        });
     });
-});
 </script>
 {% endblock %}
