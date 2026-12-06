@@ -14,8 +14,6 @@ from models import Appointment,User
 # 员工页面后端代码
 staff = Blueprint("staff", __name__, url_prefix='/staff')
 
-query_date = date.today()
-
 def getUser():
     if current_user.is_authenticated:
         return current_user
@@ -51,52 +49,37 @@ def stylist_day():
     return render_template(
         'staff/stylistDay.html',
         user=user,
-        scheduleDay=getAppointments(user,query_date)
+        scheduleDay=getAppointments(user, date.today())
     )
+
+def _staff_action(action, new_status, require_started=True):
+    """Apply one staff action with the checks the specification asks for."""
+    appointment_id = int(request.view_args["id"])
+    appointment = db.session.get(Appointment, appointment_id)
+    if appointment is None:
+        return jsonify(error="not found"), 404
+    if appointment.stylist_id != current_user.id:
+        return jsonify(error="that appointment belongs to another stylist"), 403
+    if appointment.status != "confirmed":
+        return jsonify(error="only a confirmed appointment can be changed"), 409
+    if require_started and datetime.now() < appointment.starts_at:
+        return jsonify(error="that appointment has not started yet"), 409
+    appointment.status = new_status
+    db.session.commit()
+    return jsonify({
+        "id": appointment.id,
+        "status": appointment.status,
+        "redirect_url": "/staff/schedule",
+    })
+
 
 @staff.post("/stylist/appointments/<id>/complete")
 @roles_required("stylist")
 def complete_appointment(id):
-    appt = db.session.query(Appointment).get({"id":int(id)})
-    if appt is None:
-        return jsonify(error="not found"), 404
- 
-    appt.status = "completed"
-    db.session.commit()                         
+    return _staff_action("complete", "completed")
 
-    return jsonify({
-    "id": appt.id,
-    "status": appt.status,
-    "redirect_url": "/staff/schedule"})
-
-@staff.post("/stylist/appointments/<id>/cancel")
-@roles_required("stylist")
-def cancel_appointment(id):
-    appt = db.session.query(Appointment).get({"id":int(id)})
-    if appt is None:
-        return jsonify(error="not found"), 404
- 
-    appt.status = "cancelled"
-    db.session.commit()                            
-
-    return jsonify({
-    "id": appt.id,
-    "status": appt.status,
-    "redirect_url": "/staff/schedule"})
 
 @staff.post("/stylist/appointments/<id>/noshow")
 @roles_required("stylist")
 def noshow_appointment(id):
-    appt = db.session.query(Appointment).get({"id":int(id)})
-    if appt is None:
-        return jsonify(error="not found"), 404
- 
-    appt.status = "no_show"
-    db.session.commit()                            
-
-    return jsonify({
-    "id": appt.id,
-    "status": appt.status,
-    "redirect_url": "/staff/schedule"})
-
-
+    return _staff_action("noshow", "no_show")

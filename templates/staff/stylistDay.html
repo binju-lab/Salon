@@ -39,7 +39,6 @@
                 <button type="button" class="btn btn--sm" data-action="complete" data-id="{{ appointment.id }}"
                         data-needs-confirm
                         data-summary="{{ appointment.service.name }} with {{ appointment.customer.name }}, {{ appointment.starts_at.strftime('%H:%M') }} – {{ appointment.ends_at.strftime('%H:%M') }}">Complete</button>
-                <button type="button" class="btn btn--sm btn--ghost" data-action="cancel" data-id="{{ appointment.id }}">Cancel</button>
                 <button type="button" class="btn btn--sm btn--ghost" data-action="noshow" data-id="{{ appointment.id }}">Overdue</button>
             </div>
         </article>
