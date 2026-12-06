@@ -31,9 +31,11 @@ def weekly_opening_hours(today=None):
     """Return [(label, hours)] for Monday to Sunday, merged into runs."""
     today = today or date.today()
 
+    # Skip today: the demo seed stretches today's shift to fit a last-minute
+    # booking, and that padding must not become the advertised hours.
     rows = (
         db.session.query(WorkingShift)
-        .filter(WorkingShift.work_date >= today)
+        .filter(WorkingShift.work_date > today)
         .all()
     )
 
