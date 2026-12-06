@@ -1,15 +1,15 @@
-{#  Role D: Ruizhe Zheng 24107708 — workstations #}
+{# Role D: Ruizhe Zheng 24107708 — workstations #}
 {% extends "admin/baseAdmin.html" %}
 
 {% block admin_service %}
 <div class="admin-block">
     <div class="admin-block__head">
         <h2>Workstations</h2>
-        <button type="button" class="btn btn--add">Add a workstation</button>
+        <a class="btn btn--add" href="{{ url_for('admin.addWorkstation') }}">Add a workstation</a>
     </div>
 
     <div class="table-wrap">
-        <table class="grid">
+        <table class="grid" class="workstation-grid">
             <thead>
                 <tr>
                     <th scope="col">Workstation id</th>
@@ -32,8 +32,10 @@
                     </td>
                     <td class="is-actions">
                         <div class="actions">
-                            <a class="btn btn--sm" href="#">Edit</a>
-                            <button type="button" class="btn btn--sm btn--danger">Toggle</button>
+                            <a class="btn btn--sm"
+                                href="{{ url_for('admin.editWorkstation', id=workstation.id) }}">Edit</a>
+                            <button type="button" class="btn btn--sm btn--danger"
+                                data-id="{{ workstation.id }}" data-action="toggle-workstation">Toggle</button>
                         </div>
                     </td>
                 </tr>

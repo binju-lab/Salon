@@ -1,4 +1,4 @@
-{#  Role D: Ruizhe Zheng 24107708 — services list #}
+{# Role D: Ruizhe Zheng 24107708 — services list #}
 {% extends "admin/baseAdmin.html" %}
 
 {% block admin_service %}
@@ -9,7 +9,7 @@
     </div>
 
     <div class="table-wrap">
-        <table class="grid">
+        <table class="grid" class="service-grid">
             <thead>
                 <tr>
                     <th scope="col">Service</th>
@@ -37,7 +37,7 @@
                     <td class="is-actions">
                         <div class="actions">
                             <a class="btn btn--sm" href="{{ url_for('admin.editService', id=service.id) }}">Edit</a>
-                            <button type="button" class="btn btn--sm btn--danger">Toggle</button>
+                            <button type="button" class="btn btn--sm btn--danger" data-id="{{ service.id }}" data-action="toggle-service">Toggle</button>
                         </div>
                     </td>
                 </tr>
