@@ -1,13 +1,15 @@
 {#  Role D: Ruizhe Zheng 24107708 — the stylist's day #}
+{% from "admin/_macros.html" import status_label %}
 {% extends "staff/baseStylist.html" %}
 
 {% block stylist_service %}
 {% set total = scheduleDay|length if scheduleDay else 0 %}
 {% set done = scheduleDay|selectattr("status", "equalto", "completed")|list|length if scheduleDay else 0 %}
+{% set pending = scheduleDay|selectattr("status", "equalto", "confirmed")|list|length if scheduleDay else 0 %}
 <div class="admin-block">
     <div class="schedule-head">
         <h2>Today</h2>
-        <p class="schedule-count">{{ done }} / {{ total }} appointments, <span class="schedule-count__left">{{ total - done }}</span> remains</p>
+        <p class="schedule-count">{{ done }} / {{ total }} appointments, <span class="schedule-count__left">{{ pending }}</span> remains</p>
     </div>
 
     {% if scheduleDay %}
@@ -16,7 +18,7 @@
         <article class="card card--pad schedule-card" data-id="{{ appointment.id }}">
             <div class="admin-block__head">
                 <h3>{{ appointment.service.name }}</h3>
-                <span class="badge badge--{{ appointment.status }}">{{ "Overdue" if appointment.status == "no_show" else appointment.status|capitalize }}</span>
+                <span class="badge badge--{{ appointment.status }}">{{ status_label(appointment.status) }}</span>
             </div>
 
             <dl class="facts">

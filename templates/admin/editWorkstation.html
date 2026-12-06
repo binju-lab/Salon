@@ -9,12 +9,12 @@
     </div>
 
     <div class="card card--pad">
-        <form method="post" action="{{ url_for('admin.submitWorkstation', op=op, id=form.id.data) }}" novalidate>
+        <form method="post" action="{{ url_for('admin.submitWorkstation', op=op, id=form.id.data or 0) }}" novalidate>
             {{ form.hidden_tag() }}
 
             <div class="field">
                 <label for="workstation-id">Reference</label>
-                <input class="input" id="workstation-id" type="text" value="{{ form.id.data or '' }}" readonly>
+                <input class="input" id="workstation-id" type="text" value="{% if form.id.data %}# {{ '%02d' % (form.id.data | int) }}{% endif %}" readonly>
             </div>
             {% set fields = [
                 ("label", "Label", form.label),

@@ -1,4 +1,4 @@
-from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_wtf import FlaskForm
 from wtforms import DateField, DateTimeLocalField, HiddenField, IntegerField, SelectField, StringField, SubmitField, TimeField
 from wtforms.widgets import DateInput, DateTimeInput, TimeInput
@@ -171,11 +171,20 @@ def submitStaffService(op):
     if form.validate_on_submit():
         match op:
             case "add":
-                data = StaffService(
-                    stylist_id=int(form.stylist_id.data),
-                    service_id=int(form.service_id.data),
+                stylist_id = int(form.stylist_id.data)
+                service_id = int(form.service_id.data)
+                existing = db.session.get(
+                    StaffService,
+                    {"stylist_id": stylist_id, "service_id": service_id},
                 )
-                db.session.add(data)
+                if existing is not None:
+                    # The pair is a composite primary key, so say so instead of
+                    # letting the INSERT raise an IntegrityError.
+                    flash("That stylist already has this service.", "error")
+                    return redirect(url_for("admin.addStaffService"))
+                db.session.add(
+                    StaffService(stylist_id=stylist_id, service_id=service_id)
+                )
                 db.session.commit()
                 return redirect(url_for('admin.staff_services'))
             case _:
@@ -256,7 +265,7 @@ class WorkstationForm(FlaskForm):
     label = StringField('label', validators=[DataRequired()])
     workstation_type = SelectField(
         'workstation_type',
-        choices=[('', ''), ('chair', 'chair'), ('colour', 'colour')],
+        choices=[('chair', 'chair'), ('colour', 'colour')],
         validators=[DataRequired()],
     )
     submit = SubmitField('submit', render_kw={'class': 'btn btn-primary'})
@@ -454,18 +463,20 @@ def deleteUnavailability(id):
 
 # -----------------------------------------------------------------------------------
 
-def getStylistOptions():
+def getStylistOptions(include_blank=False):
     users = (
         db.session.query(User)
         .filter(User.role == "stylist")
         .order_by(User.name)
         .all()
     )
-    return [("", "")] + [(str(u.id), u.name) for u in users]
+    options = [(str(u.id), u.name) for u in users]
+    return ([("", "")] + options) if include_blank else options
 
-def getServiceOptions():
+def getServiceOptions(include_blank=False):
     services = db.session.query(Service).order_by(Service.name).all()
-    return [("", "")] + [(str(s.id), s.name) for s in services]
+    options = [(str(s.id), s.name) for s in services]
+    return ([("", "")] + options) if include_blank else options
 
 def nextId(model):
     max_id = db.session.query(db.func.max(model.id)).scalar()

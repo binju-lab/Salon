@@ -1,4 +1,5 @@
 {#  Role D: Ruizhe Zheng 24107708 — every appointment #}
+{% from "admin/_macros.html" import status_label %}
 {% extends "admin/baseAdmin.html" %}
 
 {% block admin_service %}
@@ -27,7 +28,7 @@
                     <td>{{ appointment.stylist.name }}</td>
                     <td>{{ appointment.service.name }}</td>
                     <td><span class="price">{{ '%.2f' % (appointment.agreed_price_minor / 100) }}</span></td>
-                    <td><span class="badge badge--{{ appointment.status }}">{{ appointment.status|capitalize }}</span></td>
+                    <td><span class="badge badge--{{ appointment.status }}">{{ status_label(appointment.status) }}</span></td>
                 </tr>
                 {% else %}
                 <tr>

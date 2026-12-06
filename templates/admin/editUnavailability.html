@@ -9,12 +9,12 @@
     </div>
 
     <div class="card card--pad">
-        <form method="post" action="{{ url_for('admin.submitUnavailability', op=op, id=form.id.data) }}" novalidate>
+        <form method="post" action="{{ url_for('admin.submitUnavailability', op=op, id=form.id.data or 0) }}" novalidate>
             {{ form.hidden_tag() }}
 
             <div class="field">
                 <label for="unavailability-id">Reference</label>
-                <input class="input" id="unavailability-id" type="text" value="{{ form.id.data or '' }}" readonly>
+                <input class="input" id="unavailability-id" type="text" value="{% if form.id.data %}# {{ '%02d' % (form.id.data | int) }}{% endif %}" readonly>
             </div>
             {% set fields = [
                 ("stylist_id", "Stylist", form.stylist_id),
