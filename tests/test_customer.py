@@ -86,7 +86,7 @@ class CustomerPagesTest(unittest.TestCase):
         # the fixture clear of the appointments created immediately below, and
         # the last day of the booking window exercises the inclusive boundary.
         self.booking_day = (now + timedelta(days=3)).date()
-        self.last_bookable_day = (now + timedelta(days=60)).date()
+        self.last_bookable_day = (now + timedelta(days=30)).date()
         db.session.add_all(
             [
                 WorkingShift(
@@ -286,7 +286,7 @@ class CustomerPagesTest(unittest.TestCase):
         ).get_data(as_text=True)
         today = datetime.now().date()
         self.assertIn(f'min="{today.isoformat()}"', body)
-        self.assertIn(f'max="{(today + timedelta(days=60)).isoformat()}"', body)
+        self.assertIn(f'max="{(today + timedelta(days=30)).isoformat()}"', body)
 
     def test_booking_page_rejects_a_missing_parameter(self):
         self._login("alice@example.com")

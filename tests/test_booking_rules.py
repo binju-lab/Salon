@@ -459,17 +459,17 @@ class CreateAppointmentTests(SalonWorld):
         with self.assertRaises(booking.ValidationFailed):
             self.book(self.c1, self.s1, self.colour, 10)
 
-    def test_sixty_day_window_includes_day_sixty_and_rejects_sixty_one(self):  # V-40, V-41
-        for offset in (60, 61):
+    def test_thirty_day_window_includes_day_thirty_and_rejects_thirty_one(self):  # V-40, V-41
+        for offset in (30, 31):
             db.session.add(WorkingShift(
                 stylist_id=self.s1.id, work_date=NOW.date() + timedelta(days=offset),
                 start_time=time(9), end_time=time(17),
             ))
         db.session.commit()
-        accepted = self.book(self.c1, self.s1, self.cut, 10, day=NOW.date() + timedelta(days=60))
+        accepted = self.book(self.c1, self.s1, self.cut, 10, day=NOW.date() + timedelta(days=30))
         self.assertEqual(accepted.status, "confirmed")
         with self.assertRaises(booking.DateOutOfRange) as caught:
-            self.book(self.c1, self.s1, self.cut, 10, day=NOW.date() + timedelta(days=61))
+            self.book(self.c1, self.s1, self.cut, 10, day=NOW.date() + timedelta(days=31))
         self.assertEqual((caught.exception.error_code, caught.exception.http_status), ("DATE_OUT_OF_RANGE", 400))
 
     def test_unknown_or_inactive_targets_are_not_found(self):
@@ -651,7 +651,7 @@ class RescheduleTests(SalonWorld):
         for label, day, start, error in (
             ("on a break", DAY, time(11, 30), booking.ValidationFailed),
             ("misaligned", DAY, time(14, 5), booking.ValidationFailed),
-            ("beyond 60 days", NOW.date() + timedelta(days=61), time(10), booking.DateOutOfRange),
+            ("beyond 30 days", NOW.date() + timedelta(days=31), time(10), booking.DateOutOfRange),
         ):
             with self.subTest(label), self.assertRaises(error):
                 booking.reschedule(appointment.id, day, start)
@@ -817,7 +817,7 @@ class SlotsApiTests(SalonWorld):
         self.login(self.c1)
         past = self.get(**self.new_mode(date="2029-12-31"))
         self.assertEqual((past.status_code, past.get_json()["error"]), (400, "VALIDATION_FAILED"))
-        edge = (NOW.date() + timedelta(days=60)).isoformat()
+        edge = (NOW.date() + timedelta(days=30)).isoformat()
         self.assertEqual(self.get(**self.new_mode(date=edge)).status_code, 200)
         beyond = self.get(**self.new_mode(date=(NOW.date() + timedelta(days=61)).isoformat()))
         self.assertEqual((beyond.status_code, beyond.get_json()["error"]), (400, "DATE_OUT_OF_RANGE"))

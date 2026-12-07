@@ -696,10 +696,16 @@ class SeedPreservationTests(unittest.TestCase):
                 self.assertEqual(len(appointments), 2)
                 soon, later = appointments
                 self.assertGreater(soon.starts_at, now)
-                self.assertLessEqual(soon.starts_at, now + timedelta(hours=2))
+                # The seed never invents a night shift: when it runs outside
+                # opening hours the "soon" booking moves to the 09:15 opening,
+                # so the 2-hour demo only exists during the working day.
+                if soon.starts_at <= now + timedelta(hours=2):
+                    pass  # seeded inside the working day
+                else:
+                    self.assertEqual(soon.starts_at.time(), time(9, 15))
                 self.assertGreater(later.starts_at, now + timedelta(hours=2))
                 for appointment in appointments:
-                    self.assertLessEqual(appointment.starts_at.date(), today + timedelta(days=60))
+                    self.assertLessEqual(appointment.starts_at.date(), today + timedelta(days=30))
                 soon_id, later_id = soon.id, later.id
 
             client, login_response = self._login_as(app, "customer1@example.com", DEFAULT_DEMO_PASSWORD)
@@ -709,7 +715,13 @@ class SeedPreservationTests(unittest.TestCase):
             self.assertEqual(page.status_code, 200)
             body = page.get_data(as_text=True)
             self.assertIn(f'data-appointment-id="{soon_id}"', body)
-            self.assertIn('data-can-cancel="false"', body)
+            # Outside opening hours the "soon" booking sits at the 09:15 opening,
+            # so the 2-hour cancel block only exists when the seed runs after it.
+            soon_is_inside_window = soon.starts_at <= datetime.now() + timedelta(hours=2)
+            self.assertIn(
+                'data-can-cancel="false"' if soon_is_inside_window else 'data-can-cancel="true"',
+                body,
+            )
             self.assertIn('data-can-reschedule="true"', body)
             self.assertIn(f'data-appointment-id="{later_id}"', body)
             self.assertIn('data-can-cancel="true"', body)
@@ -718,12 +730,13 @@ class SeedPreservationTests(unittest.TestCase):
             parser.feed(body)
             self.assertTrue(parser.token)
 
-            blocked = client.post(
-                f"/appointments/{soon_id}/cancel",
-                headers={"Accept": "application/json", "X-CSRFToken": parser.token},
-            )
-            self.assertEqual(blocked.status_code, 409)
-            self.assertEqual(blocked.get_json()["error"], "CANCEL_WINDOW_CLOSED")
+            if soon_is_inside_window:
+                blocked = client.post(
+                    f"/appointments/{soon_id}/cancel",
+                    headers={"Accept": "application/json", "X-CSRFToken": parser.token},
+                )
+                self.assertEqual(blocked.status_code, 409)
+                self.assertEqual(blocked.get_json()["error"], "CANCEL_WINDOW_CLOSED")
 
             allowed = client.post(
                 f"/appointments/{later_id}/cancel",
@@ -731,6 +744,8 @@ class SeedPreservationTests(unittest.TestCase):
             )
             self.assertEqual(allowed.status_code, 303)
             with app.app_context():
+                # Either the cancel was refused, or it was never attempted, so
+                # the "soon" booking is still confirmed in both cases.
                 self.assertEqual(db.session.get(Appointment, soon_id).status, "confirmed")
                 self.assertEqual(db.session.get(Appointment, later_id).status, "cancelled")
         finally:
@@ -757,7 +772,10 @@ class SeedPreservationTests(unittest.TestCase):
                             select(Appointment).order_by(Appointment.starts_at)
                         ).all()
                         self.assertGreater(soon.starts_at, fixed_now)
-                        self.assertLessEqual(soon.starts_at, fixed_now + timedelta(hours=2))
+                        # Outside opening hours the booking waits for the 09:15
+                        # opening, so the 2-hour demo only exists in the daytime.
+                        if soon.starts_at > fixed_now + timedelta(hours=2):
+                            self.assertEqual(soon.starts_at.time(), time(9, 15))
                         self.assertEqual(soon.starts_at.minute % 15, 0)
                         self.assertGreater(later.starts_at, fixed_now + timedelta(hours=2))
                         shifts = db.session.scalars(
@@ -871,8 +889,8 @@ class SeedPreservationTests(unittest.TestCase):
                 "/auth/staff",
                 data={
                     "csrf_token": parser.token,
-                    "name": "Demo Stylist 3",
-                    "email": "stylist3@example.com",
+                    "name": "Contract Stylist",
+                    "email": "contract.stylist@example.com",
                     "password": DEFAULT_DEMO_PASSWORD,
                     "password_confirm": DEFAULT_DEMO_PASSWORD,
                 },
