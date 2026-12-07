@@ -1,5 +1,6 @@
 {#  Role D: Ruizhe Zheng 24107708 — every appointment #}
 {% from "admin/_macros.html" import status_label %}
+{% from "admin/_macros.html" import render_pager %}
 {% extends "admin/baseAdmin.html" %}
 
 {% block admin_service %}
@@ -38,5 +39,6 @@
             </tbody>
         </table>
     </div>
+    {{ render_pager(pager, 'admin.overview') }}
 </div>
 {% endblock %}

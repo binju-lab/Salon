@@ -1,4 +1,5 @@
 {#  Role D: Ruizhe Zheng 24107708 — working shifts #}
+{% from "admin/_macros.html" import render_pager %}
 {% extends "admin/baseAdmin.html" %}
 
 {% from "admin/_macros.html" import account_no %}
@@ -10,7 +11,7 @@
     </div>
 
     <div class="table-wrap">
-        <table class="grid" class="shift-grid">
+        <table class="grid">
             <thead>
                 <tr>
                     <th scope="col">Staff id</th>
@@ -42,5 +43,6 @@
             </tbody>
         </table>
     </div>
+    {{ render_pager(pager, 'admin.shifts') }}
 </div>
 {% endblock %}

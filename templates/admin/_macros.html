@@ -9,3 +9,18 @@
 {%- set prefix = {"admin": "A", "stylist": "S", "customer": "C"}.get(role, "U") -%}
 {{ prefix }}-{{ "%02d" % (id | int) }}
 {%- endmacro %}
+
+{% macro render_pager(state, endpoint) -%}
+{% if state and state.pages > 1 %}
+<nav class="pager" aria-label="Pagination">
+    <span class="pager__info">{{ state.first }}–{{ state.last }} of {{ state.total }}</span>
+    {% if state.page > 1 %}
+    <a class="btn btn--sm btn--ghost" href="{{ url_for(endpoint, page=state.page - 1) }}" rel="prev">&lsaquo; Previous</a>
+    {% endif %}
+    <span class="pager__page">Page {{ state.page }} / {{ state.pages }}</span>
+    {% if state.page < state.pages %}
+    <a class="btn btn--sm btn--ghost" href="{{ url_for(endpoint, page=state.page + 1) }}" rel="next">Next &rsaquo;</a>
+    {% endif %}
+</nav>
+{% endif %}
+{%- endmacro %}

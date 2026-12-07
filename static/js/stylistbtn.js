@@ -109,3 +109,25 @@ async function noshowAppt(apptId) {
         console.error(error);
     }
 }
+
+async function arriveAppt(apptId) {
+    try {
+        const response = await fetch(`/staff/stylist/appointments/${apptId}/arrive`, {
+            method: "POST",
+            headers: {
+                "X-CSRFToken": csrfToken,
+                "Accept": "application/json"
+            }
+        });
+
+        if (!response.ok) {
+            const text = await response.text();
+            console.error("backend response body:", text);
+            throw new Error("HTTP " + response.status + " body=" + text);
+        }
+        const data = await response.json();
+        window.location.href = data.redirect_url;
+    } catch (error) {
+        console.error(error);
+    }
+}

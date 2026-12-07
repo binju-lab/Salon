@@ -47,11 +47,10 @@
                 <dt>{{ label }}</dt>
                 <dd>{{ value }}</dd>
                 {% endfor %}
-                {% if hours | length < 2 %}
-                {# Keep the card the same weight when no day is closed. #}
+                {% if last_start() %}
                 <span class="hours-rule" aria-hidden="true"></span>
-                <dt class="hours-filler">Closed</dt>
-                <dd class="hours-dash" aria-hidden="true"></dd>
+                <dt class="hours-note">Last Start</dt>
+                <dd class="hours-note">{{ last_start() }}</dd>
                 {% endif %}
             </dl>
         </div>

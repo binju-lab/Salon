@@ -1398,19 +1398,11 @@ textarea:focus-visible,
     border-top: 1px dashed var(--line);
 }
 
-/* When no day is closed the card keeps a second line: the label centres under
-   the days, the rule centres under the hours. */
-.hours-list .hours-filler {
+/* The note line sits centred under the days and under the hours, so the card
+   keeps its weight without a filler that says nothing. */
+.hours-list .hours-note {
     text-align: center;
-}
-
-.hours-list .hours-dash {
     justify-self: center;
-    width: 4rem;
-    height: 1px;
-    align-self: center;
-    background: currentColor;
-    opacity: .5;
 }
 .hours-row dt {
     color: var(--ink-soft);
@@ -2078,6 +2070,20 @@ form.stack > .btn--primary {
     color: var(--ok);
     border-color: var(--ok-soft);
     background: var(--ok-soft);
+}
+
+/* List pages: one row of controls under the table. */
+.pager {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    margin-top: 1.2rem;
+}
+
+.pager__info,
+.pager__page {
+    color: var(--muted);
+    font-size: 1.05rem;
 }
 
 /* A ring around the pill, used where one action needs the eye. */

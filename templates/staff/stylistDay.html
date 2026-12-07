@@ -6,10 +6,22 @@
 {% set total = scheduleDay|length if scheduleDay else 0 %}
 {% set done = scheduleDay|selectattr("status", "equalto", "completed")|list|length if scheduleDay else 0 %}
 {% set pending = scheduleDay|selectattr("status", "equalto", "confirmed")|list|length if scheduleDay else 0 %}
+{% set label = "Today" if day == today else day.strftime("%a %d %b") %}
 <div class="admin-block">
     <div class="schedule-head">
-        <h2>Today</h2>
+        <h2>{{ label }}</h2>
         <p class="schedule-count">{{ done }} / {{ total }} appointments, <span class="schedule-count__left">{{ pending }}</span> remains</p>
+        <nav class="day-nav" aria-label="Change day">
+            {% if prev_day %}
+            <a class="btn btn--sm btn--ghost" href="{{ url_for('staff.stylist_day', date=prev_day.isoformat()) }}" rel="prev">&lsaquo; Previous</a>
+            {% endif %}
+            {% if day != today %}
+            <a class="btn btn--sm" href="{{ url_for('staff.stylist_day') }}">Today</a>
+            {% endif %}
+            {% if next_day %}
+            <a class="btn btn--sm btn--ghost" href="{{ url_for('staff.stylist_day', date=next_day.isoformat()) }}" rel="next">Next &rsaquo;</a>
+            {% endif %}
+        </nav>
     </div>
 
     {% if scheduleDay %}
@@ -31,11 +43,19 @@
                 <dt>Chair</dt>
                 <dd>{{ appointment.workstation.workstation_type }} #{{ appointment.workstation.id }}</dd>
 
+                {% if appointment.arrived_at %}
+                <dt>Arrived</dt>
+                <dd>{{ appointment.arrived_at.strftime("%H:%M") }}</dd>
+                {% endif %}
+
                 <dt>Price</dt>
                 <dd><span class="price">{{ '%.2f' % (appointment.agreed_price_minor / 100) }}</span></dd>
             </dl>
 
             <div class="actions">
+                {% if appointment.status == "confirmed" and not appointment.arrived_at %}
+                <button type="button" class="btn btn--sm btn--ghost" data-action="arrive" data-id="{{ appointment.id }}">Arrived</button>
+                {% endif %}
                 <button type="button" class="btn btn--sm" data-action="complete" data-id="{{ appointment.id }}"
                         data-needs-confirm
                         data-summary="{{ appointment.service.name }} with {{ appointment.customer.name }}, {{ appointment.starts_at.strftime('%H:%M') }} – {{ appointment.ends_at.strftime('%H:%M') }}">Complete</button>

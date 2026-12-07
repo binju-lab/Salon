@@ -1,3 +1,4 @@
+{% from "admin/_macros.html" import status_label %}
 {% extends "customer/layout.html" %}
 {% block title %}My appointments · Hair Salon{% endblock %}
 
@@ -52,11 +53,8 @@
                 <td data-label="Chair">{{ appointment.workstation_label }}</td>
                 <td data-label="Price"><span class="price">{{ appointment.price }}</span></td>
                 <td data-label="Status">
-                    {% if appointment.is_past %}
-                    <span class="badge badge--past">Finished</span>
-                    {% else %}
-                    <span class="badge badge--{{ appointment.status }}">{{ appointment.status|replace('_', ' ')|capitalize }}</span>
-                    {% endif %}
+                    {# The status is the database value: only staff can close a booking. #}
+                    <span class="badge badge--{{ appointment.status }}">{{ status_label(appointment.status) }}</span>
                 </td>
                 <td data-label="Actions" class="is-actions">
                     <div class="actions">
