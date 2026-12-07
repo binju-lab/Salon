@@ -8,7 +8,7 @@ every weekday whose shifts exist gets a window, the rest are closed.
 from collections import Counter
 from datetime import date
 
-from models import WorkingShift, db
+from models import Service, WorkingShift, db
 
 DAY_NAMES = [
     "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
@@ -59,3 +59,26 @@ def weekly_opening_hours(today=None):
         (DAY_NAMES[first] if first == last else f"{DAY_NAMES[first]} – {DAY_NAMES[last]}", value)
         for first, last, value in runs
     ]
+
+
+def last_start(today=None):
+    """The latest start that still fits the shortest service before closing."""
+    today = today or date.today()
+    ends = [
+        row.end_time
+        for row in db.session.query(WorkingShift).filter_by(work_date=today).all()
+    ]
+    durations = [
+        service.duration_minutes
+        for service in db.session.query(Service)
+        .filter(Service.is_active.is_(True))
+        .all()
+    ]
+    if not ends or not durations:
+        return None
+    close = max(ends)
+    minutes = close.hour * 60 + close.minute - min(durations)
+    minutes -= minutes % 15
+    if minutes < 0:
+        return None
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"

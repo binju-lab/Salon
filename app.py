@@ -10,7 +10,7 @@ from flask_wtf.csrf import CSRFProtect
 from auth import auth
 from availability import slots_api  # A 交付：/api/slots
 from customer import customer  # C 交付
-from hours import weekly_opening_hours  # C 交付：首页营业时间
+from hours import last_start, weekly_opening_hours  # C 交付：首页营业时间
 from staff import staff  # D 交付
 from admin import admin  # D 交付
 from models import User, db
@@ -118,7 +118,7 @@ def create_app(test_config=None, *, instance_path=None):
     @app.context_processor
     def inject_opening_hours():
         """Template helper: the homepage card reads the roster, not copy."""
-        return {"opening_hours": weekly_opening_hours}
+        return {"opening_hours": weekly_opening_hours, "last_start": last_start}
 
     app.register_blueprint(auth)
     app.register_blueprint(slots_api)

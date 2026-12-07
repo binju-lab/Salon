@@ -12,6 +12,32 @@ from flask_login import current_user
 # 管理页面后端代码
 admin = Blueprint("admin", __name__, url_prefix='/admin')
 
+PAGE_SIZE = 10
+
+
+def _paginate(items):
+    """Slice a list for the list pages. One page of ten by default."""
+    if hasattr(items, "all"):
+        # The getters hand back a Query; one query is enough for a page of ten.
+        items = items.all()
+    try:
+        page = int(request.args.get("page", 1))
+    except (TypeError, ValueError):
+        page = 1
+    total = len(items)
+    pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
+    page = min(max(page, 1), pages)
+    start = (page - 1) * PAGE_SIZE
+    return {
+        "items": items[start:start + PAGE_SIZE],
+        "page": page,
+        "pages": pages,
+        "total": total,
+        "first": start + 1 if total else 0,
+        "last": min(start + PAGE_SIZE, total),
+    }
+
+
 def getCurrentAdmin():
     if current_user.is_authenticated:
         return current_user
@@ -41,27 +67,33 @@ def getOverview():
 @admin.get('/services')
 @roles_required("admin")
 def services():
-    return render_template('admin/adminServices.html',user=getCurrentAdmin(),services=getServices())
+    pager = _paginate(getServices())
+    return render_template('admin/adminServices.html', user=getCurrentAdmin(), services=pager['items'], pager=pager)
 @admin.get('/staff-services')
 @roles_required("admin")
 def staff_services():
-    return render_template('admin/adminStaffServices.html',user=getCurrentAdmin(),staff_services=getStaffServices())
+    pager = _paginate(getStaffServices())
+    return render_template('admin/adminStaffServices.html', user=getCurrentAdmin(), staff_services=pager['items'], pager=pager)
 @admin.get('/workstations')
 @roles_required("admin")
 def workstations():
-    return render_template('admin/adminWorkstations.html',user=getCurrentAdmin(),workstations=getWorkstations())
+    pager = _paginate(getWorkstations())
+    return render_template('admin/adminWorkstations.html', user=getCurrentAdmin(), workstations=pager['items'], pager=pager)
 @admin.get('/shifts')
 @roles_required("admin")
 def shifts():
-    return render_template('admin/adminShifts.html',user=getCurrentAdmin(),working_shifts=getShifts())
+    pager = _paginate(getShifts())
+    return render_template('admin/adminShifts.html', user=getCurrentAdmin(), working_shifts=pager['items'], pager=pager)
 @admin.get('/unavailability')
 @roles_required("admin")
 def unavailability():
-    return render_template('admin/adminUnavailability.html',user=getCurrentAdmin(),unavailabilities=getUnavailabilities())
+    pager = _paginate(getUnavailabilities())
+    return render_template('admin/adminUnavailability.html', user=getCurrentAdmin(), unavailabilities=pager['items'], pager=pager)
 @admin.get('/overview')
 @roles_required("admin")
 def overview():
-    return render_template('admin/adminOverview.html',user=getCurrentAdmin(),appointments=getOverview())
+    pager = _paginate(getOverview())
+    return render_template('admin/adminOverview.html', user=getCurrentAdmin(), appointments=pager['items'], pager=pager)
 
 # service -----------------------------------------------------------------------------------
 # service添加跳转

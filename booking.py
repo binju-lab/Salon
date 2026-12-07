@@ -64,7 +64,7 @@ class ValidationFailed(BookingError):
 
 
 class DateOutOfRange(ValidationFailed):
-    """More than 60 days ahead (decision D2): 400 DATE_OUT_OF_RANGE."""
+    """More than BOOKING_WINDOW_DAYS ahead (decision D2): 400 DATE_OUT_OF_RANGE."""
 
     error_code = "DATE_OUT_OF_RANGE"
 

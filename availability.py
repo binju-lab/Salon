@@ -37,7 +37,7 @@ from responses import json_error
 
 SLOT = timedelta(minutes=15)
 CANCEL_WINDOW = timedelta(hours=2)  # decision D2
-BOOKING_WINDOW_DAYS = 60  # decision D2: today + 60 days is still allowed
+BOOKING_WINDOW_DAYS = 30  # decision D2 (updated): today + 30 days is still allowed
 
 slots_api = Blueprint("slots_api", __name__)
 

@@ -16,6 +16,7 @@ from flask import Blueprint, abort, redirect, render_template, request, url_for
 from flask_login import current_user
 from markupsafe import Markup, escape
 
+import availability
 import booking
 from auth import roles_required
 from booking import BookingError, ValidationFailed
@@ -55,8 +56,8 @@ def highlight(text):
 # Team decision D2: a cancellation must be at least 2 hours before the start.
 CANCEL_WINDOW = timedelta(hours=2)
 
-# Team decision D2: bookings are accepted between today and today + 60 days.
-BOOKING_WINDOW_DAYS = 60
+# Kept in sync with availability.BOOKING_WINDOW_DAYS (team decision D2).
+BOOKING_WINDOW_DAYS = availability.BOOKING_WINDOW_DAYS
 
 
 def _format_datetime(value):

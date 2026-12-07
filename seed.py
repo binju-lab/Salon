@@ -159,20 +159,26 @@ def add_demo_data(password, work_date, now=None):
     db.session.add_all([haircut, colouring, *chairs, *colour_stations])
 
     soon_start = _soon_appointment_start(now)
+    # Never invent a night shift for the seed: the booking has to fit between the
+    # 09:15 opening and the last start that still ends before 17:00, otherwise it
+    # moves to the next opening.
+    def _opens(day):
+        return datetime.combine(day, time(9, 15))
+
+    def _last_start(day):
+        return datetime.combine(day, time(17)) - timedelta(minutes=haircut.duration_minutes)
+
+    day = soon_start.date()
+    if soon_start < _opens(day):
+        soon_start = _opens(day)
+    elif soon_start > _last_start(day):
+        soon_start = _opens(day + timedelta(days=1))
     soon_end = soon_start + timedelta(minutes=haircut.duration_minutes)
 
-    if soon_start.date() == today:
-        today_shift_start = min(time(9), soon_start.time())
-        padded_end = min(
-            soon_end + timedelta(hours=2),
-            datetime.combine(today, time(23, 45)),
-        )
-        today_shift_end = max(time(17), padded_end.time())
-        next_day_shift_start = time(9)
-    else:
-        today_shift_start = time(9)
-        today_shift_end = time(23, 45)
-        next_day_shift_start = min(time(9), soon_start.time())
+    # The roster is the same every day; only the demo appointment moves.
+    today_shift_start = time(9)
+    today_shift_end = time(17)
+    next_day_shift_start = time(9)
 
     # One roster feeds both bookings and the opening hours on the homepage, so
     # the demo week is filled in rather than left with two lonely days.

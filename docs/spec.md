@@ -419,7 +419,7 @@ HTML 请求的错误以重渲染页面为主，**但 HTTP 状态码必须是 §7
 | `service_id` | int | 存在且 `is_active = true` |
 | `stylist_id` | int | 存在、`is_active = true` 且角色为 stylist |
 | `appointment_id` | int | 当前顾客本人、`confirmed`、`now < starts_at` |
-| `date` | `YYYY-MM-DD` | 合法日期；`today ≤ date ≤ today + 60 天`（第 60 天含） |
+| `date` | `YYYY-MM-DD` | 合法日期；`today ≤ date ≤ today + 30 天`（第 30 天含） |
 
 **改期模式附加规则**：
 
@@ -466,7 +466,7 @@ HTML 请求的错误以重渲染页面为主，**但 HTTP 状态码必须是 §7
 | 状态 | 错误码 | 条件 |
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | 缺参数、模式混传、ID/日期格式错、日期早于今天 |
-| 400 | `DATE_OUT_OF_RANGE` | 日期超出 60 天窗口（`date > today + 60`） |
+| 400 | `DATE_OUT_OF_RANGE` | 日期超出 30 天窗口（`date > today + 30`） |
 | 401 | `AUTH_REQUIRED` | 未登录或会话失效 |
 | 403 | `FORBIDDEN` | 非 customer，或预约不属于当前顾客 |
 | 404 | `NOT_FOUND` | service / stylist / appointment 不存在 |
@@ -496,7 +496,7 @@ POST 失败：
 | 状态 | 错误码 | 条件 |
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | 字段缺失/格式错、`start` 未对齐 15 分钟、`starts_at <= now`、发型师无该技能、超出班次、撞休息或请假、无兼容工位 |
-| 400 | `DATE_OUT_OF_RANGE` | `date > today + 60`（第 60 天含） |
+| 400 | `DATE_OUT_OF_RANGE` | `date > today + 30`（第 30 天含） |
 | 401 | `AUTH_REQUIRED` | 未登录 |
 | 403 | `FORBIDDEN` | 非 customer |
 | 404 | `NOT_FOUND` | 服务/发型师不存在或已停用 |
@@ -681,7 +681,7 @@ can_reschedule  = status == 'confirmed' and now < starts_at
 | `SLOT_TAKEN` | 409 | 创建/改期最终占用冲突 | 是 |
 | `INVALID_STATE` | 409 | 状态流转非法、重复终态操作、时间前置不满足 | 是 |
 | `AFFECTED_APPOINTMENTS` | 409 | 运营修改会作废未来预约 | 是 |
-| `DATE_OUT_OF_RANGE` | 400 | 日期超出 60 天窗口（`date > today + 60`） | 是 |
+| `DATE_OUT_OF_RANGE` | 400 | 日期超出 30 天窗口（`date > today + 30`） | 是 |
 | `CANCEL_WINDOW_CLOSED` | 409 | `starts_at - now ≤ 2 小时` | 是 |
 | `SERVER_ERROR` | 500 | 未捕获异常 | 是 |
 
@@ -1005,7 +1005,7 @@ def blocking_appointments(
 | V-38 | 开始前 1 小时取消 | 409 `CANCEL_WINDOW_CLOSED`，预约与占用不变 |
 | V-39 | 开始前 1 小时改期 | **成功**（改期无 2 小时窗），303 |
 | V-40 | 预约日期 = today + 61 | 400 `DATE_OUT_OF_RANGE` |
-| V-41 | 预约日期 = today + 60 | **成功**（第 60 天含） |
+| V-41 | 预约日期 = today + 30 | **成功**（第 30 天含） |
 
 ---
 
@@ -1022,12 +1022,12 @@ B 因此同时持有全部共享文件（`models.py`、`auth.py`、`responses.py
 | 规则 | 生效行为 | 契约条款 |
 |---|---|---|
 | 取消需在开始前 2 小时以上 | `409 CANCEL_WINDOW_CLOSED` | §4.6、§7 |
-| 预约日期不超出 today + 60 天（第 60 天含） | `400 DATE_OUT_OF_RANGE` | §4.2、§4.4、§4.7、§7 |
+| 预约日期不超出 today + 30 天（第 30 天含） | `400 DATE_OUT_OF_RANGE` | §4.2、§4.4、§4.7、§7 |
 | 改期**不**受 2 小时窗限制，只要 `now < starts_at` | 正常改期 | §4.7 |
 
 验收见 V-38 至 V-41。
 
-**演示数据要求**：所有演示预约必须落在 60 天窗口内；用于演示"取消成功"的预约，开始时间必须距离当前 2 小时以上；用于演示"取消被拒"的预约，开始时间必须距离当前 2 小时以内。
+**演示数据要求**：所有演示预约必须落在 30 天窗口内；用于演示"取消成功"的预约，开始时间必须距离当前 2 小时以上；用于演示"取消被拒"的预约，开始时间必须距离当前 2 小时以内。
 
 ---
 
@@ -1138,7 +1138,7 @@ B-0 ──┬─► A-1 ──► A-2 ──► A-3 ──┐
 | 越权状态码 | 原开工包要求一律 404 | **403** | 靠向代码与现有测试 |
 | POST 成功码 | 原契约一律 303 | **账号类 302 / 业务类 303** | 靠向代码与现有测试 |
 | `/health` | 原开工包 F20 要求 | **不做** | O 级；无实际用途 |
-| 2 小时窗 / 60 天窗 | 待确认 | **全部启用**（§15-D2） | 组长已拍板 |
+| 2 小时窗 / 30 天窗 | 待确认 | **全部启用**（§15-D2） | 组长已拍板 |
 | 改期时间门限 | 未定义 | **`now < starts_at`** | 补空白 |
 | 运营修改保护 | 无 | **`AFFECTED_APPOINTMENTS`** | 补空白 |
 | 时段查询双模式 | 无改期上下文 | **新建/改期互斥** | 补空白 |
