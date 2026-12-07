@@ -2,7 +2,7 @@
 
 这是 COMP3019J 小组项目的单店理发店预约系统。项目采用 Flask + SQLite + SQLAlchemy，统一接口与数据契约见 [统一规格 docs/spec.md](docs/spec.md)，开发与测试说明见 [AGENTS.md](AGENTS.md)。
 
-**当前进度**：角色 B 底座（八张表、注册登录与权限、精确金额转换、JSON/HTML 错误约定、演示数据）、角色 A（`/api/slots` 与预约/改期/取消事务）和角色 C（服务目录、预约下单、我的预约、改期与取消页面）均已接入；角色 D 的员工端 `/staff/*` 与管理端 `/admin/*` 待接入。`instance/salon.sqlite3` 不纳入版本库。
+**当前进度**：四个角色的页面与接口都已接入。顾客端可以做服务浏览、下单、改期与取消；员工端按日期查看自己的排班并标记到店、完成或未到店；管理端可以维护服务、员工技能、工位、班次与不可用时段，账号页可以停用与恢复账号。`instance/salon.sqlite3` 不纳入版本库。
 
 ## 本地启动与验收
 
@@ -20,30 +20,61 @@ python -m venv .venv
 
 ### 2. 初始化演示数据库并打开应用
 
-在接调度和页面之前，先验证空数据库能建表并生成一套关系完整的演示数据。种子命令只给空数据库导入数据，因此日常重跑会保留已有的账号和预约。所有演示账号默认共用固定本地演示密码 `SalonDemo123!`（如需自定义，可在运行 `seed` 前设置 8–128 位非空白环境变量 `SEED_PASSWORD`；如果本地已有旧数据库，需先删除 `instance\salon.sqlite3` 再重跑 `seed`）。
+种子命令只给空数据库导入数据，因此日常重跑会保留已有的账号和预约。演示数据以**播种当天**为基准生成未来一周的班次，隔夜就会过期，所以演示前要重建一次；仓库根目录的脚本把四步合成一步：
+
+```powershell
+.\reset_demo.ps1
+```
+
+它依次完成：停掉占用 5000 端口的服务、备份并删除旧库、重新播种、后台启动服务，最后打印本机与局域网地址。
+
+手动执行等价于：
 
 ```powershell
 .\.venv\Scripts\python.exe -m flask --app app seed
 .\.venv\Scripts\python.exe -m flask --app app run
 ```
 
-在浏览器打开 `http://127.0.0.1:5000/`。确认首页可打开、`instance/salon.sqlite3` 已生成，并能用种子账号登录。`admin@example.com` 是管理员，`stylist1@example.com` 和 `stylist2@example.com` 是发型师，`customer1@example.com` 和 `customer2@example.com` 是顾客。它们共用本地演示密码（默认 `SalonDemo123!`，或导入前通过 `SEED_PASSWORD` 指定的密码）。
+在浏览器打开 `http://127.0.0.1:5000/`。种子账号共用本地演示密码 `SalonDemo123!`（如需自定义，可在运行 `seed` 前设置 8–128 位非空白环境变量 `SEED_PASSWORD`）：
 
-如需在重启应用后保留浏览器会话，在启动前通过 PowerShell 的 `SECRET_KEY` 环境变量提供你自己生成的随机密钥。应用使用它签名会话与 CSRF 令牌。环境变量缺省时，应用在每次启动时生成临时密钥，重启后要重新登录。
+| 邮箱 | 角色 |
+|---|---|
+| `admin@example.com` | 管理员 |
+| `stylist1@example.com` / `stylist2@example.com` | 发型师 |
+| `customer1@example.com` / `customer2@example.com` | 顾客 |
+
+会话与 CSRF 令牌由 `SECRET_KEY` 签名。环境变量缺省时，应用把生成的密钥写入 `instance/.secret_key`，重启后仍然有效；生产部署必须显式提供 `SECRET_KEY`。
 
 ### 3. 用不同角色检查权限
 
-页面接入前先确认同一个浏览器请求会按服务端身份得到对应权限。你可以先注册一个新顾客，查看首页显示的角色，退出后改用演示管理员登录。用管理员打开 `/auth/staff`，创建一个发型师账号，再用新账号登录验证角色。最后切回顾客访问 `/auth/staff`，应返回 `403`。公开注册的角色由服务器固定为顾客，员工账号通过管理员入口创建。
+先注册一个新顾客，查看首页显示的角色，退出后改用演示管理员登录。用管理员打开 `/auth/staff` 创建一个发型师账号，再用新账号登录验证角色。最后切回顾客访问 `/auth/staff`，应返回 `403`。公开注册的角色由服务器固定为顾客，员工账号通过管理员入口创建。
+
+几条值得亲手跑一遍的规则：
+
+- 预约日期只能在**今天到 30 天后**之间，超出返回 `400 DATE_OUT_OF_RANGE`
+- 取消必须在开始前**两小时**以上，否则 `409 CANCEL_WINDOW_CLOSED`
+- 员工只能改**自己的**预约，且只能改状态为 `confirmed` 的单，否则 `403` / `409`
+- 员工端可以按日期前后翻页，范围是**前 7 天到后 30 天**
 
 ### 4. 运行自动测试
 
-合入各角色模块前先记录 B 的验收结果。测试使用独立 SQLite 测试库，覆盖登录与权限、JSON 401/400/403、安全 next、金额精确转换、模型字段/复合键、预约唯一约束、回滚、取消释放和 seed 全表内容保留。请在项目目录执行并记录末尾的通过数量，交给 D 汇总。
+测试使用独立 SQLite 测试库，覆盖登录与权限、JSON 401/400/403、安全 next、金额精确转换、模型字段与复合键、预约唯一约束与回滚、取消释放、可用性计算、种子数据保留，以及跨角色的端到端流程。
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-当前全量测试为 **Ran 138 tests，OK**（`test_auth.py` 9、`test_contracts.py` 11、`test_booking_rules.py` 68、`test_customer.py` 50）。角色 D 的员工/管理页面测试待接入后补充。
+当前全量测试为 **Ran 175 tests, OK**：
+
+| 文件 | 数量 |
+|---|---|
+| `test_auth.py` | 25 |
+| `test_contracts.py` | 25 |
+| `test_end_to_end.py` | 7 |
+| `test_booking_rules.py` | 68 |
+| `test_customer.py` | 50 |
+
+员工端与管理端的自动化测试仍在 `tests/test_staff_admin.py` 里待补。
 
 ## 课程交付
 
