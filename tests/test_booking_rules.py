@@ -227,7 +227,10 @@ class SeedTests(unittest.TestCase):
                 },
             )
             roles = db.session.scalars(select(User.role)).all()
-            self.assertCountEqual(roles, ["admin", "stylist", "stylist", "customer", "customer"])
+            self.assertCountEqual(
+                roles,
+                ["admin"] + ["stylist"] * 6 + ["customer"] * 2,
+            )
             now = datetime.now()
             bookings = db.session.scalars(select(Appointment).order_by(Appointment.starts_at)).all()
             self.assertEqual(len(bookings), 2)
@@ -355,13 +358,13 @@ class SlotCalculationTests(SalonWorld):
         )
         self.assertEqual(times, expected)
 
-    def test_booked_cells_block_overlaps_but_allow_back_to_back(self):
-        self.book(self.c1, self.s1, self.colour, 10)
-        times, _ = self.slots(self.colour, self.s1)
-        # 09:15 would end at 10:15 (overlap); 09:00 ends at 10:00 and 11:00 starts at 11:00.
-        self.assertIn("09:00", times)
-        self.assertIn("11:00", times)
-        for blocked in ("09:15", "09:30", "09:45", "10:00", "10:15", "10:30", "10:45"):
+    def test_booked_cells_block_overlaps_and_turnaround_buffer(self):
+        self.book(self.c1, self.s1, self.cut, 10)  # 10:00-10:30
+        times, _ = self.slots(self.cut, self.s1)
+        # 09:15 ends at 09:45 (>= 10 min before 10:00); 10:45 starts >= 10 min after 10:30.
+        self.assertIn("09:15", times)
+        self.assertIn("10:45", times)
+        for blocked in ("09:30", "09:45", "10:00", "10:15", "10:30"):
             self.assertNotIn(blocked, times)
 
     def test_no_shift_reports_no_shift(self):  # V-12
@@ -380,15 +383,25 @@ class SlotCalculationTests(SalonWorld):
         self.assertEqual(self.slots(self.colour, self.s1), ([], "NO_WORKSTATION"))
 
     def test_busy_compatible_station_reports_no_workstation(self):
-        # The only colour station is used by the other stylist all day.
+        # Two stylists alternate on the only colour station all day (stations have no buffer).
+        s3 = self.user("Stylist 3", "stylist")
+        db.session.add_all([
+            StaffService(stylist_id=s3.id, service_id=self.colour.id),
+            WorkingShift(stylist_id=s3.id, work_date=DAY, start_time=time(9), end_time=time(17)),
+        ])
+        db.session.commit()
         for hour in range(9, 17):
-            self.book(self.c2, self.s2, self.colour, hour)
+            stylist = self.s2 if hour % 2 == 1 else s3
+            self.book(self.c2, stylist, self.colour, hour)
         self.assertEqual(self.slots(self.colour, self.s1), ([], "NO_WORKSTATION"))
 
     def test_stylist_fully_booked_reports_all_taken(self):
-        for hour in (9, 10, 11, 13, 14, 15, 16):
-            self.book(self.c1, self.s1, self.cut, hour)
-            self.book(self.c1, self.s1, self.cut, hour, 30)
+        # 30-min cuts spaced every 45 min leave no slot that satisfies the 10-min turnaround.
+        for hour, minute in (
+            (9, 0), (9, 45), (10, 30), (11, 15),
+            (13, 0), (13, 45), (14, 30), (15, 15), (16, 0),
+        ):
+            self.book(self.c1, self.s1, self.cut, hour, minute)
         self.assertEqual(self.slots(self.cut, self.s1), ([], "ALL_TAKEN"))
 
     def test_today_hides_starts_that_are_not_later_than_now(self):
@@ -482,11 +495,77 @@ class CreateAppointmentTests(SalonWorld):
         with self.assertRaises(Forbidden):
             booking.create_appointment(self.s1.id, self.cut.id, self.s2.id, DAY, time(10))
 
-    def test_back_to_back_bookings_both_succeed(self):  # V-16
+    def test_back_to_back_station_bookings_for_different_stylists_succeed(self):
+        # Workstations do not require a turnaround gap; only stylists do.
         first = self.book(self.c1, self.s1, self.colour, 10)
-        second = self.book(self.c2, self.s1, self.colour, 11)
+        second = self.book(self.c2, self.s2, self.colour, 11)
         self.assertEqual(first.ends_at, second.starts_at)
+        self.assertEqual(first.workstation_id, second.workstation_id)
         self.assertEqual(self.count(SlotAllocation), 8)
+
+    def test_turnaround_buffer_blocks_immediate_next_slot_and_allows_next_grid(self):
+        # Stylist 1 has 10:00-10:30: 10:15 and 10:30 conflict, 10:40 is off-grid, 10:45 works.
+        self.book(self.c1, self.s1, self.cut, 10, 0)
+        with self.assertRaises(booking.SlotTaken):
+            self.book(self.c2, self.s1, self.cut, 10, 15)
+        with self.assertRaises(booking.SlotTaken) as caught:
+            self.book(self.c2, self.s1, self.cut, 10, 30)
+        self.assertEqual((caught.exception.error_code, caught.exception.http_status), ("SLOT_TAKEN", 409))
+        with self.assertRaises(booking.ValidationFailed):
+            self.book(self.c2, self.s1, self.cut, 10, 40)
+
+        second = self.book(self.c2, self.s1, self.cut, 10, 45)
+        self.assertEqual((second.starts_at, second.ends_at), (at(10, 45), at(11, 15)))
+
+        # A 60-minute booking on stylist 2 from 10:45-11:45 blocks 11:45 and allows 12:00.
+        self.book(self.c1, self.s2, self.colour, 10, 45)
+        with self.assertRaises(booking.SlotTaken):
+            self.book(self.c2, self.s2, self.cut, 11, 45)
+        after_break = self.book(self.c2, self.s2, self.cut, 12, 0)
+        self.assertEqual(after_break.starts_at, at(12, 0))
+
+    def test_turnaround_buffer_applies_across_workstations_and_before_existing_booking(self):
+        second_chair = Workstation(label="Chair 2", workstation_type="chair")
+        db.session.add(second_chair)
+        db.session.commit()
+
+        self.book(self.c1, self.s1, self.cut, 10, 0)  # 10:00-10:30
+        # Even with a spare chair, the same stylist still needs a 10-min break before/after.
+        with self.assertRaises(booking.SlotTaken):
+            self.book(self.c2, self.s1, self.cut, 9, 30)
+        with self.assertRaises(booking.SlotTaken):
+            self.book(self.c2, self.s1, self.cut, 10, 30)
+
+        earlier = self.book(self.c2, self.s1, self.cut, 9, 15)  # 09:15-09:45 (15m gap)
+        self.assertEqual((earlier.starts_at, earlier.ends_at), (at(9, 15), at(9, 45)))
+
+        # Different stylist can immediately take the exact same chair at 10:30.
+        other_stylist = self.book(self.c2, self.s2, self.cut, 10, 30)
+        self.assertEqual(other_stylist.starts_at, at(10, 30))
+
+    def test_turnaround_buffer_enforced_on_reschedule_and_does_not_clip_shift_end(self):
+        # Last booking ending right at shift close (16:00-17:00) is still allowed.
+        closing = self.book(self.c1, self.s1, self.colour, 16, 0)
+        self.assertEqual((closing.starts_at, closing.ends_at), (at(16, 0), at(17, 0)))
+
+        # Rescheduling into the 10-minute buffer of another booking fails and preserves original.
+        anchor = self.book(self.c2, self.s1, self.cut, 10, 0)  # 10:00-10:30
+        mover = self.book(self.c1, self.s1, self.cut, 14, 0)   # 14:00-14:30
+        with self.assertRaises(booking.SlotTaken):
+            booking.reschedule(mover.id, DAY, time(10, 30))
+        with self.assertRaises(booking.SlotTaken):
+            booking.reschedule(mover.id, DAY, time(9, 30))
+        self.assertEqual(db.session.get(Appointment, mover.id).starts_at, at(14, 0))
+
+        moved = booking.reschedule(mover.id, DAY, time(10, 45))
+        self.assertEqual(moved.starts_at, at(10, 45))
+        self.assertEqual(db.session.get(Appointment, anchor.id).status, "confirmed")
+
+    def test_cancelled_booking_does_not_impose_turnaround_buffer(self):
+        first = self.book(self.c1, self.s1, self.cut, 10, 0)
+        booking.cancel(first.id)
+        replacement = self.book(self.c2, self.s1, self.cut, 10, 30)
+        self.assertEqual(replacement.starts_at, at(10, 30))
 
     def test_partial_overlap_is_slot_taken(self):  # V-17, T3
         self.book(self.c1, self.s1, self.colour, 10)

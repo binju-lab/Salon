@@ -140,6 +140,9 @@ def create_appointment(customer_id, service_id, stylist_id, date, start):
     ends_at = starts_at + timedelta(minutes=service.duration_minutes)
     _check_stylist_can_serve(stylist.id, service.id, starts_at, ends_at)
 
+    if availability.stylist_buffer_conflict(stylist.id, starts_at, ends_at):
+        raise SlotTaken("That time has just been taken. Please choose another.")
+
     cells = availability.slot_starts(starts_at, service.duration_minutes)
     if not availability.compatible_workstation_ids(service.required_workstation_type):
         raise ValidationFailed("service_id", "no workstation of the required type is in use")
@@ -196,6 +199,11 @@ def reschedule(appointment_id, date, start):
     new_end = new_start + timedelta(minutes=minutes)
     stylist_id = appointment.stylist_id
     _check_stylist_can_serve(stylist_id, appointment.service_id, new_start, new_end)
+
+    if availability.stylist_buffer_conflict(
+        stylist_id, new_start, new_end, exclude_appointment_id=appointment.id
+    ):
+        raise SlotTaken("That time has just been taken. Please choose another.")
 
     # The booking's own old cells do not block it; it keeps its station if free.
     workstation_id = availability.free_workstation(

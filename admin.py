@@ -165,7 +165,7 @@ class ServiceForm(FlaskForm):
     )
     required_workstation_type = SelectField(
         'workstation_type',
-        choices=[('', ''), ('chair', 'chair'), ('colour', 'colour')],
+        choices=[('', ''), ('chair', 'Chair'), ('colour', 'Perm & Dye')],
         validators=[DataRequired()],
     )
     submit = SubmitField('submit', render_kw={'class': 'btn btn-primary'})
@@ -297,7 +297,7 @@ class WorkstationForm(FlaskForm):
     label = StringField('label', validators=[DataRequired()])
     workstation_type = SelectField(
         'workstation_type',
-        choices=[('chair', 'chair'), ('colour', 'colour')],
+        choices=[('chair', 'Chair'), ('colour', 'Perm & Dye')],
         validators=[DataRequired()],
     )
     submit = SubmitField('submit', render_kw={'class': 'btn btn-primary'})

@@ -40,7 +40,7 @@ python -m venv .venv
 | 邮箱 | 角色 |
 |---|---|
 | `admin@example.com` | 管理员 |
-| `stylist1@example.com` / `stylist2@example.com` | 发型师 |
+| `stylist1@example.com` – `stylist6@example.com` | 发型师（共 6 人，技能均衡，仅 1 号四项全会） |
 | `customer1@example.com` / `customer2@example.com` | 顾客 |
 
 会话与 CSRF 令牌由 `SECRET_KEY` 签名。环境变量缺省时，应用把生成的密钥写入 `instance/.secret_key`，重启后仍然有效；生产部署必须显式提供 `SECRET_KEY`。
@@ -52,6 +52,7 @@ python -m venv .venv
 几条值得亲手跑一遍的规则：
 
 - 预约日期只能在**今天到 30 天后**之间，超出返回 `400 DATE_OUT_OF_RANGE`
+- 同一发型师两单之间须留出 **10 分钟休息缓冲**（仅对发型师，工位无缓冲），违反返回 `409 SLOT_TAKEN`
 - 取消必须在开始前**两小时**以上，否则 `409 CANCEL_WINDOW_CLOSED`
 - 员工只能改**自己的**预约，且只能改状态为 `confirmed` 的单，否则 `403` / `409`
 - 员工端可以按日期前后翻页，范围是**前 7 天到后 30 天**
@@ -64,14 +65,14 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-当前全量测试为 **Ran 175 tests, OK**：
+当前全量测试为 **Ran 181 tests, OK**：
 
 | 文件 | 数量 |
 |---|---|
 | `test_auth.py` | 25 |
-| `test_contracts.py` | 25 |
+| `test_contracts.py` | 27 |
 | `test_end_to_end.py` | 7 |
-| `test_booking_rules.py` | 68 |
+| `test_booking_rules.py` | 72 |
 | `test_customer.py` | 50 |
 
 员工端与管理端的自动化测试仍在 `tests/test_staff_admin.py` 里待补。

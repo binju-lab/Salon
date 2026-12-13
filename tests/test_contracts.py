@@ -612,7 +612,7 @@ class SeedPreservationTests(unittest.TestCase):
 
                     with app.app_context():
                         users = db.session.scalars(select(User).order_by(User.id)).all()
-                        self.assertEqual(len(users), 5)
+                        self.assertEqual(len(users), 9)
                         for user in users:
                             self.assertNotEqual(user.password_hash, DEFAULT_DEMO_PASSWORD)
                             self.assertTrue(user.check_password(DEFAULT_DEMO_PASSWORD))
@@ -644,7 +644,7 @@ class SeedPreservationTests(unittest.TestCase):
 
             with app.app_context():
                 users = db.session.scalars(select(User).order_by(User.id)).all()
-                self.assertEqual(len(users), 5)
+                self.assertEqual(len(users), 9)
                 for user in users:
                     self.assertNotEqual(user.password_hash, custom_password)
                     self.assertTrue(user.check_password(custom_password))
@@ -947,8 +947,8 @@ class SeedPreservationTests(unittest.TestCase):
                 ).all()
                 chairs = [ws.label for ws in stations if ws.workstation_type == "chair"]
                 colours = [ws.label for ws in stations if ws.workstation_type == "colour"]
-                self.assertEqual(chairs, ["Chair 1", "Chair 2", "Chair 3"])
-                self.assertEqual(colours, ["Colour Station 1", "Colour Station 2"])
+                self.assertEqual(chairs, [f"Chair {i}" for i in range(1, 6)])
+                self.assertEqual(colours, [f"Perm & Dye Station {i}" for i in range(1, 4)])
                 haircut = db.session.scalar(select(Service).where(Service.name == "Haircut"))
                 stylist1 = db.session.scalar(select(User).where(User.email == "stylist1@example.com"))
                 stylist2 = db.session.scalar(select(User).where(User.email == "stylist2@example.com"))
@@ -959,7 +959,10 @@ class SeedPreservationTests(unittest.TestCase):
             ws_page = admin_client.get("/admin/workstations")
             self.assertEqual(ws_page.status_code, 200)
             ws_html = ws_page.get_data(as_text=True)
-            for label in ("Chair 1", "Chair 2", "Chair 3", "Colour Station 1", "Colour Station 2"):
+            for label in (
+                "Chair 1", "Chair 2", "Chair 3", "Chair 4", "Chair 5",
+                "Perm &amp; Dye Station 1", "Perm &amp; Dye Station 2", "Perm &amp; Dye Station 3",
+            ):
                 self.assertIn(label, ws_html)
 
             # Both stylists can take a Haircut at the exact same slot on separate chairs.
@@ -993,6 +996,146 @@ class SeedPreservationTests(unittest.TestCase):
                 ).all()
                 self.assertEqual(len(parallel_appts), 2)
                 self.assertEqual(len({appt.workstation_id for appt in parallel_appts}), 2)
+        finally:
+            self._dispose_app(app)
+
+    def test_seed_provides_four_services_six_stylists_and_balanced_skills(self):
+        app = self._make_isolated_app("isolated-seed-services-stylists-test")
+        try:
+            runner = app.test_cli_runner()
+            with mock.patch.dict(os.environ, {"SEED_PASSWORD": ""}, clear=False):
+                self.assertEqual(runner.invoke(args=["seed"]).exit_code, 0)
+
+            with app.app_context():
+                services = {
+                    s.name: (s.duration_minutes, s.price_minor, s.required_workstation_type)
+                    for s in db.session.scalars(select(Service)).all()
+                }
+                self.assertEqual(
+                    services,
+                    {
+                        "Haircut": (30, 2500, "chair"),
+                        "Colouring": (60, 6000, "colour"),
+                        "Perm": (60, 8500, "colour"),
+                        "Facial": (45, 3500, "chair"),
+                    },
+                )
+                stylists = db.session.scalars(
+                    select(User).where(User.role == "stylist").order_by(User.email)
+                ).all()
+                self.assertEqual(
+                    [s.email for s in stylists],
+                    [f"stylist{i}@example.com" for i in range(1, 7)],
+                )
+                skills_by_email = {}
+                for stylist in stylists:
+                    names = sorted(
+                        db.session.scalars(
+                            select(Service.name)
+                            .join(StaffService, StaffService.service_id == Service.id)
+                            .where(StaffService.stylist_id == stylist.id)
+                        ).all()
+                    )
+                    skills_by_email[stylist.email] = names
+                    self.assertGreaterEqual(len(names), 2)
+                self.assertEqual(
+                    [email for email, names in skills_by_email.items() if len(names) == 4],
+                    ["stylist1@example.com"],
+                )
+                self.assertEqual(skills_by_email["stylist2@example.com"], ["Colouring", "Haircut", "Perm"])
+                self.assertEqual(skills_by_email["stylist3@example.com"], ["Facial", "Haircut"])
+                self.assertEqual(skills_by_email["stylist4@example.com"], ["Colouring", "Perm"])
+                self.assertEqual(skills_by_email["stylist5@example.com"], ["Colouring", "Haircut"])
+                self.assertEqual(skills_by_email["stylist6@example.com"], ["Facial", "Perm"])
+
+                perm = db.session.scalar(select(Service).where(Service.name == "Perm"))
+                facial = db.session.scalar(select(Service).where(Service.name == "Facial"))
+                stylist6 = db.session.scalar(select(User).where(User.email == "stylist6@example.com"))
+                perm_id, facial_id, stylist6_id = perm.id, facial.id, stylist6.id
+
+            # Public catalogue displays all 4 services and Perm & Dye station copy.
+            anon = app.test_client()
+            services_html = anon.get("/services").get_data(as_text=True)
+            self.assertIn('data-service-count="4"', services_html)
+            for name in ("Haircut", "Colouring", "Perm", "Facial"):
+                self.assertIn(name, services_html)
+            self.assertIn("Perm &amp; Dye station", services_html)
+            self.assertNotIn("Colouring station", services_html)
+
+            # Perm detail page lists only the 4 Perm-qualified stylists.
+            perm_html = anon.get(f"/services/{perm_id}").get_data(as_text=True)
+            for expected_name in ("Demo Stylist 1", "Demo Stylist 2", "Demo Stylist 4", "Demo Stylist 6"):
+                self.assertIn(expected_name, perm_html)
+            for excluded_name in ("Demo Stylist 3", "Demo Stylist 5"):
+                self.assertNotIn(excluded_name, perm_html)
+
+            # Booking 45-minute Facial with stylist6 succeeds and allocates 3 chair cells.
+            c2, r2 = self._login_as(app, "customer2@example.com", DEFAULT_DEMO_PASSWORD)
+            self.assertEqual(r2.status_code, 302)
+            target_day = (datetime.now().date() + timedelta(days=2)).isoformat()
+            book_page = c2.get(f"/book?service_id={facial_id}&stylist_id={stylist6_id}")
+            self.assertEqual(book_page.status_code, 200)
+            parser = _CsrfTokenParser()
+            parser.feed(book_page.get_data(as_text=True))
+            self.assertTrue(parser.token)
+            booked = c2.post(
+                "/book",
+                data={
+                    "csrf_token": parser.token,
+                    "service_id": str(facial_id),
+                    "stylist_id": str(stylist6_id),
+                    "date": target_day,
+                    "start": "10:00",
+                },
+            )
+            self.assertEqual(booked.status_code, 303)
+            with app.app_context():
+                appt = db.session.scalar(
+                    select(Appointment).where(Appointment.service_id == facial_id)
+                )
+                self.assertIsNotNone(appt)
+                self.assertEqual(appt.workstation.workstation_type, "chair")
+                self.assertEqual(appt.agreed_price_minor, 3500)
+                cells = db.session.scalars(
+                    select(SlotAllocation).where(SlotAllocation.appointment_id == appt.id)
+                ).all()
+                self.assertEqual(len(cells), 3)
+        finally:
+            self._dispose_app(app)
+
+    def test_perm_and_dye_display_labels_in_admin_and_staff_views(self):
+        app = self._make_isolated_app("isolated-perm-dye-labels-test")
+        try:
+            runner = app.test_cli_runner()
+            with mock.patch.dict(os.environ, {"SEED_PASSWORD": ""}, clear=False):
+                self.assertEqual(runner.invoke(args=["seed"]).exit_code, 0)
+
+            admin_client, res = self._login_as(app, "admin@example.com", DEFAULT_DEMO_PASSWORD)
+            self.assertEqual(res.status_code, 302)
+            services_html = admin_client.get("/admin/services").get_data(as_text=True)
+            self.assertIn("Perm &amp; Dye", services_html)
+            self.assertIn("Chair", services_html)
+
+            for form_path in ("/admin/services/new", "/admin/workstations/new"):
+                with self.subTest(path=form_path):
+                    form_html = admin_client.get(form_path).get_data(as_text=True)
+                    self.assertIn('value="colour"', form_html)
+                    self.assertIn("Perm &amp; Dye", form_html)
+
+            # Staff schedule displays Perm & Dye #<id> for a colour-station booking.
+            with app.app_context():
+                appt = db.session.scalar(
+                    select(Appointment)
+                    .join(Service, Appointment.service_id == Service.id)
+                    .where(Service.name == "Colouring")
+                )
+                appt_date = appt.starts_at.date().isoformat()
+                ws_id = appt.workstation_id
+
+            stylist_client, s_res = self._login_as(app, "stylist1@example.com", DEFAULT_DEMO_PASSWORD)
+            self.assertEqual(s_res.status_code, 302)
+            day_html = stylist_client.get(f"/staff/schedule?date={appt_date}").get_data(as_text=True)
+            self.assertIn(f"Perm &amp; Dye #{ws_id}", day_html)
         finally:
             self._dispose_app(app)
 

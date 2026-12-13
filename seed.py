@@ -116,9 +116,14 @@ def add_demo_data(password, work_date, now=None):
     admin = User(name="Demo Admin", email="admin@example.com", role="admin")
     stylist1 = User(name="Demo Stylist 1", email="stylist1@example.com", role="stylist")
     stylist2 = User(name="Demo Stylist 2", email="stylist2@example.com", role="stylist")
+    stylist3 = User(name="Demo Stylist 3", email="stylist3@example.com", role="stylist")
+    stylist4 = User(name="Demo Stylist 4", email="stylist4@example.com", role="stylist")
+    stylist5 = User(name="Demo Stylist 5", email="stylist5@example.com", role="stylist")
+    stylist6 = User(name="Demo Stylist 6", email="stylist6@example.com", role="stylist")
     customer1 = User(name="Demo Customer 1", email="customer1@example.com", role="customer")
     customer2 = User(name="Demo Customer 2", email="customer2@example.com", role="customer")
-    users = (admin, stylist1, stylist2, customer1, customer2)
+    stylists = (stylist1, stylist2, stylist3, stylist4, stylist5, stylist6)
+    users = (admin, *stylists, customer1, customer2)
     for user in users:
         user.set_password(password)
     db.session.add_all(users)
@@ -145,18 +150,38 @@ def add_demo_data(password, work_date, now=None):
         duration_minutes=60,
         required_workstation_type="colour",
     )
+    perm = Service(
+        name="Perm",
+        description=(
+            "We match **the solution strength and curl pattern** to your hair condition "
+            "before wrapping, then finish with a light shaping trim so the wave settles "
+            "cleanly from day one."
+        ),
+        price_minor=8500,
+        duration_minutes=60,
+        required_workstation_type="colour",
+    )
+    facial = Service(
+        name="Facial",
+        description=(
+            "A **deep cleanse, gentle steam, soothing mask and facial massage** tailored "
+            "to calm and hydrate your skin while you unwind in the chair."
+        ),
+        price_minor=3500,
+        duration_minutes=45,
+        required_workstation_type="chair",
+    )
     chairs = [
-        Workstation(label="Chair 1", workstation_type="chair"),
-        Workstation(label="Chair 2", workstation_type="chair"),
-        Workstation(label="Chair 3", workstation_type="chair"),
+        Workstation(label=f"Chair {index}", workstation_type="chair")
+        for index in range(1, 6)
     ]
     colour_stations = [
-        Workstation(label="Colour Station 1", workstation_type="colour"),
-        Workstation(label="Colour Station 2", workstation_type="colour"),
+        Workstation(label=f"Perm & Dye Station {index}", workstation_type="colour")
+        for index in range(1, 4)
     ]
     chair = chairs[0]
     colour_station = colour_stations[0]
-    db.session.add_all([haircut, colouring, *chairs, *colour_stations])
+    db.session.add_all([haircut, colouring, perm, facial, *chairs, *colour_stations])
 
     soon_start = _soon_appointment_start(now)
     # Never invent a night shift for the seed: the booking has to fit between the
@@ -190,10 +215,19 @@ def add_demo_data(password, work_date, now=None):
         day = today + timedelta(days=offset)
         windows.setdefault(day, (time(9), time(17)))
 
-    for stylist in (stylist1, stylist2):
+    stylist_skills = {
+        stylist1: (haircut, colouring, perm, facial),  # only stylist offering all four
+        stylist2: (haircut, colouring, perm),
+        stylist3: (haircut, facial),
+        stylist4: (colouring, perm),
+        stylist5: (haircut, colouring),
+        stylist6: (perm, facial),
+    }
+
+    for stylist in stylists:
         records = [
-            StaffService(stylist=stylist, service=haircut),
-            StaffService(stylist=stylist, service=colouring),
+            StaffService(stylist=stylist, service=service)
+            for service in stylist_skills[stylist]
         ]
         records.extend(
             WorkingShift(stylist=stylist, work_date=day, start_time=start, end_time=end)

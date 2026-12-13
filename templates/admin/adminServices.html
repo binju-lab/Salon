@@ -1,5 +1,5 @@
 {# Role D: Ruizhe Zheng 24107708 — services list #}
-{% from "admin/_macros.html" import render_pager %}
+{% from "admin/_macros.html" import render_pager, workstation_type_label %}
 {% extends "admin/baseAdmin.html" %}
 
 {% block admin_service %}
@@ -27,7 +27,7 @@
                     <td>{{ service.name }}</td>
                     <td><span class="price">{{ '%.2f' % (service.price_minor / 100) }}</span></td>
                     <td>{{ service.duration_minutes }} min</td>
-                    <td>{{ service.required_workstation_type }}</td>
+                    <td>{{ workstation_type_label(service.required_workstation_type) }}</td>
                     <td>
                         {% if service.is_active %}
                         <span class="badge badge--confirmed">Active</span>

@@ -34,13 +34,17 @@ $env:TEMP="$PWD\.tmp"; $env:TMP=$env:TEMP; $env:TMPDIR=$env:TEMP
 
 `seed` fills an empty database only; rerunning is a no-op. Delete `instance/salon.sqlite3` and seed again whenever a fresh demo dataset or a schema change is needed.
 
-Seeded accounts — all five share the password `SalonDemo123!` (override with `SEED_PASSWORD`, 8–128 non-blank characters, before running `seed`):
+Seeded accounts — all nine share the password `SalonDemo123!` (override with `SEED_PASSWORD`, 8–128 non-blank characters, before running `seed`):
 
 | Email | Role |
 |---|---|
 | `admin@example.com` | admin |
-| `stylist1@example.com` | stylist |
-| `stylist2@example.com` | stylist |
+| `stylist1@example.com` | stylist (Haircut, Colouring, Perm, Facial) |
+| `stylist2@example.com` | stylist (Haircut, Colouring, Perm) |
+| `stylist3@example.com` | stylist (Haircut, Facial) |
+| `stylist4@example.com` | stylist (Colouring, Perm) |
+| `stylist5@example.com` | stylist (Haircut, Colouring) |
+| `stylist6@example.com` | stylist (Perm, Facial) |
 | `customer1@example.com` | customer |
 | `customer2@example.com` | customer |
 
@@ -52,7 +56,7 @@ A database seeded before the password became fixed keeps its old random password
 .\.venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-Expect `Ran 175 tests ... OK`. Breakdown: `test_auth.py` 25, `test_contracts.py` 25, `test_end_to_end.py` 7, `test_booking_rules.py` 68, `test_customer.py` 50. Any other number means the baseline is broken; repair it before adding features.
+Expect `Ran 181 tests ... OK`. Breakdown: `test_auth.py` 25, `test_contracts.py` 27, `test_end_to_end.py` 7, `test_booking_rules.py` 72, `test_customer.py` 50. Any other number means the baseline is broken; repair it before adding features.
 
 ## File ownership
 

@@ -5,6 +5,11 @@
 {{ labels.get(status, status | capitalize | replace("_", " ")) }}
 {%- endmacro %}
 
+{% macro workstation_type_label(ws_type) -%}
+{%- set labels = {"chair": "Chair", "colour": "Perm & Dye"} -%}
+{{ labels.get(ws_type, ws_type | capitalize) }}
+{%- endmacro %}
+
 {% macro account_no(role, id) -%}
 {%- set prefix = {"admin": "A", "stylist": "S", "customer": "C"}.get(role, "U") -%}
 {{ prefix }}-{{ "%02d" % (id | int) }}

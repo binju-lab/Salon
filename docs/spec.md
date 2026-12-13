@@ -421,11 +421,15 @@ HTML 请求的错误以重渲染页面为主，**但 HTTP 状态码必须是 §7
 | `appointment_id` | int | 当前顾客本人、`confirmed`、`now < starts_at` |
 | `date` | `YYYY-MM-DD` | 合法日期；`today ≤ date ≤ today + 30 天`（第 30 天含） |
 
+**两单之间 10 分钟休息缓冲**（新建与改期均适用）：
+
+- 同一发型师两单之间须留出 **10 分钟休息缓冲**（`TURNAROUND_MINUTES = 10`）：对已有确认预约 `[S, E)` 与候选 `[s, e)`，满足 `s < E + 10m` 且 `e + 10m > S` 即冲突；缓冲仅对发型师生效（工位本身无缓冲），不计入班次工时也不计入价格。
+
 **改期模式附加规则**：
 
 - `service_id`、`stylist_id` 由原预约派生，不得由请求覆盖。
 - `duration_minutes` 由原预约 `ends_at - starts_at` 计算，**不读服务当前时长**。
-- 计算候选时段时排除该预约自身的旧占用，但仍检查其他预约、技能、班次、不可用区间、工位。
+- 计算候选时段时排除该预约自身的旧占用，但仍检查其他预约（含同一发型师两单之间 10 分钟休息缓冲）、技能、班次、不可用区间、工位。
 - 只读，不修改任何记录。
 
 成功 `200 application/json`：
@@ -500,7 +504,7 @@ POST 失败：
 | 401 | `AUTH_REQUIRED` | 未登录 |
 | 403 | `FORBIDDEN` | 非 customer |
 | 404 | `NOT_FOUND` | 服务/发型师不存在或已停用 |
-| 409 | `SLOT_TAKEN` | 该发型师或该工位的某个 15 分钟格已被占用 |
+| 409 | `SLOT_TAKEN` | 该发型师或该工位的某个 15 分钟格已被占用，或违反同一发型师两单之间 10 分钟休息缓冲 |
 | 500 | `SERVER_ERROR` | 未捕获异常 |
 
 **服务端自行决定，客户端提交了也一律忽略**：`customer_id`、`price`、`ends_at`、`workstation_id`、`status`。
@@ -678,7 +682,7 @@ can_reschedule  = status == 'confirmed' and now < starts_at
 | `AUTH_REQUIRED` | 401 | JSON 未登录或会话失效 | 是 |
 | `FORBIDDEN` | 403 | 已登录但角色不符，或资源不属于当前用户 | 是 |
 | `NOT_FOUND` | 404 | 资源真正不存在 | 是 |
-| `SLOT_TAKEN` | 409 | 创建/改期最终占用冲突 | 是 |
+| `SLOT_TAKEN` | 409 | 创建/改期最终占用冲突，或违反同一发型师两单之间 10 分钟休息缓冲 | 是 |
 | `INVALID_STATE` | 409 | 状态流转非法、重复终态操作、时间前置不满足 | 是 |
 | `AFFECTED_APPOINTMENTS` | 409 | 运营修改会作废未来预约 | 是 |
 | `DATE_OUT_OF_RANGE` | 400 | 日期超出 30 天窗口（`date > today + 30`） | 是 |
@@ -1024,6 +1028,7 @@ B 因此同时持有全部共享文件（`models.py`、`auth.py`、`responses.py
 | 取消需在开始前 2 小时以上 | `409 CANCEL_WINDOW_CLOSED` | §4.6、§7 |
 | 预约日期不超出 today + 30 天（第 30 天含） | `400 DATE_OUT_OF_RANGE` | §4.2、§4.4、§4.7、§7 |
 | 改期**不**受 2 小时窗限制，只要 `now < starts_at` | 正常改期 | §4.7 |
+| 同一发型师两单之间须留出 10 分钟休息缓冲（仅对发型师，工位无缓冲，不算工时/价格） | `409 SLOT_TAKEN` | §4.2、§4.4、§4.7、§7 |
 
 验收见 V-38 至 V-41。
 

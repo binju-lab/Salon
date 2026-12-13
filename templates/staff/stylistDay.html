@@ -1,5 +1,5 @@
 {#  Role D: Ruizhe Zheng 24107708 — the stylist's day #}
-{% from "admin/_macros.html" import status_label %}
+{% from "admin/_macros.html" import status_label, workstation_type_label %}
 {% extends "staff/baseStylist.html" %}
 
 {% block stylist_service %}
@@ -41,7 +41,7 @@
                 <dd>{{ appointment.starts_at.strftime("%H:%M") }} – {{ appointment.ends_at.strftime("%H:%M") }}</dd>
 
                 <dt>Chair</dt>
-                <dd>{{ appointment.workstation.workstation_type }} #{{ appointment.workstation.id }}</dd>
+                <dd>{{ workstation_type_label(appointment.workstation.workstation_type) }} #{{ appointment.workstation.id }}</dd>
 
                 {% if appointment.arrived_at %}
                 <dt>Arrived</dt>

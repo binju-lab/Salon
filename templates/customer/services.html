@@ -26,7 +26,7 @@
         <div class="service-card__meta">
             <span>At least {{ service.duration_minutes }} min</span>
             <span class="dot-sep" data-workstation-type="{{ service.required_workstation_type }}">
-                {{ 'Colouring station' if service.required_workstation_type == 'colour' else 'Standard chair' }}</span>
+                {{ 'Perm & Dye station' if service.required_workstation_type == 'colour' else 'Standard chair' }}</span>
             <span class="spacer"></span>
             <a class="btn btn--sm" href="{{ url_for('customer.service_detail', service_id=service.id) }}">View</a>
         </div>

@@ -36,6 +36,8 @@ from models import (
 from responses import json_error
 
 SLOT = timedelta(minutes=15)
+TURNAROUND_MINUTES = 10  # stylist rest buffer between appointments (not billable, not for stations)
+TURNAROUND = timedelta(minutes=TURNAROUND_MINUTES)
 CANCEL_WINDOW = timedelta(hours=2)  # decision D2
 BOOKING_WINDOW_DAYS = 30  # decision D2 (updated): today + 30 days is still allowed
 
@@ -59,6 +61,14 @@ def slot_starts(start, minutes):
 def _overlaps(first_start, first_end, second_start, second_end):
     """Half-open intervals: 10:00-11:00 and 11:00-12:00 only touch."""
     return first_start < second_end and second_start < first_end
+
+
+def _conflicts_with_buffer(candidate_start, candidate_end, existing_start, existing_end):
+    """True when two bookings for the same stylist leave less than TURNAROUND gap."""
+    return (
+        candidate_start < existing_end + TURNAROUND
+        and candidate_end + TURNAROUND > existing_start
+    )
 
 
 def _ceil_to_grid(moment):
@@ -121,6 +131,23 @@ def unavailable_during(stylist_id, start, end):
         )
         .limit(1)
     ) is not None
+
+
+def stylist_buffer_conflict(stylist_id, start, end, exclude_appointment_id=None):
+    """True when another confirmed booking of ``stylist_id`` violates TURNAROUND.
+
+    Applies only to the stylist (regardless of workstation); workstations have
+    no turnaround buffer.
+    """
+    query = db.select(Appointment.id).where(
+        Appointment.stylist_id == stylist_id,
+        Appointment.status == "confirmed",
+        Appointment.starts_at < end + TURNAROUND,
+        Appointment.ends_at > start - TURNAROUND,
+    )
+    if exclude_appointment_id is not None:
+        query = query.where(Appointment.id != exclude_appointment_id)
+    return db.session.scalar(query.limit(1)) is not None
 
 
 def compatible_workstation_ids(workstation_type):
@@ -196,6 +223,18 @@ def _compute_slots(service, stylist_id, day, duration_minutes, now, exclude_appo
     stylist_busy = occupied(SlotAllocation.stylist_id, stylist_id)
     station_busy = {station: occupied(SlotAllocation.workstation_id, station) for station in stations}
 
+    stylist_bookings_query = db.select(Appointment.starts_at, Appointment.ends_at).where(
+        Appointment.stylist_id == stylist_id,
+        Appointment.status == "confirmed",
+        Appointment.starts_at < day_end + TURNAROUND,
+        Appointment.ends_at > day_start - TURNAROUND,
+    )
+    if exclude_appointment_id is not None:
+        stylist_bookings_query = stylist_bookings_query.where(
+            Appointment.id != exclude_appointment_id
+        )
+    stylist_bookings = db.session.execute(stylist_bookings_query).all()
+
     remaining = []  # passed everything except the workstation test
     chosen = []
     for shift in shifts:
@@ -208,6 +247,10 @@ def _compute_slots(service, stylist_id, day, duration_minutes, now, exclude_appo
                 start > now
                 and not any(_overlaps(start, end, b_start, b_end) for b_start, b_end in breaks)
                 and not stylist_busy.intersection(cells)
+                and not any(
+                    _conflicts_with_buffer(start, end, a_start, a_end)
+                    for a_start, a_end in stylist_bookings
+                )
             ):
                 remaining.append(start)
                 if any(not station_busy[station].intersection(cells) for station in stations):
