@@ -680,6 +680,19 @@ class CustomerPagesTest(unittest.TestCase):
         self.assertIn(f'data-service-id="{self.haircut.id}"', row)
         self.assertIn(f'data-workstation-id="{self.chair.id}"', row)
 
+    def test_my_appointments_shows_arrival_time_when_staff_marks_arrived(self):
+        self._login("alice@example.com")
+        before = self.client.get("/my-appointments").get_data(as_text=True)
+        self.assertNotIn("Arrived ", self._row_block(before, self.soon.id))
+
+        self.soon.arrived_at = datetime(2026, 12, 13, 14, 5)
+        db.session.commit()
+
+        after = self.client.get("/my-appointments").get_data(as_text=True)
+        row = self._row_block(after, self.soon.id)
+        self.assertIn('data-arrived-at="2026-12-13T14:05"', row)
+        self.assertIn("Arrived 14:05", row)
+
 
 if __name__ == "__main__":
     unittest.main()

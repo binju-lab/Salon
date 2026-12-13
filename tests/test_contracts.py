@@ -2,8 +2,11 @@
 
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+import html
 from html.parser import HTMLParser
+import json
 import os
+import re
 import unittest
 from unittest import mock
 
@@ -1136,6 +1139,236 @@ class SeedPreservationTests(unittest.TestCase):
             self.assertEqual(s_res.status_code, 302)
             day_html = stylist_client.get(f"/staff/schedule?date={appt_date}").get_data(as_text=True)
             self.assertIn(f"Perm &amp; Dye #{ws_id}", day_html)
+        finally:
+            self._dispose_app(app)
+
+    def test_admin_services_hides_add_button_but_keeps_new_route(self):
+        app = self._make_isolated_app("isolated-hide-add-service-btn-test")
+        try:
+            runner = app.test_cli_runner()
+            with mock.patch.dict(os.environ, {"SEED_PASSWORD": ""}, clear=False):
+                self.assertEqual(runner.invoke(args=["seed"]).exit_code, 0)
+
+            admin_client, res = self._login_as(app, "admin@example.com", DEFAULT_DEMO_PASSWORD)
+            self.assertEqual(res.status_code, 302)
+
+            services_html = admin_client.get("/admin/services").get_data(as_text=True)
+            self.assertNotIn("Add a service", services_html)
+            self.assertNotIn('href="/admin/services/new"', services_html)
+
+            # Route remains reachable directly.
+            self.assertEqual(admin_client.get("/admin/services/new").status_code, 200)
+
+            # Other admin list pages keep their Add buttons visible.
+            for path, expected_href in (
+                ("/admin/staff-services", "/admin/staff-services/new"),
+                ("/admin/workstations", "/admin/workstations/new"),
+                ("/admin/shifts", "/admin/shifts/new"),
+                ("/admin/unavailability", "/admin/unavailability/new"),
+            ):
+                with self.subTest(path=path):
+                    page_html = admin_client.get(path).get_data(as_text=True)
+                    self.assertIn(f'href="{expected_href}"', page_html)
+        finally:
+            self._dispose_app(app)
+
+    def test_add_staff_service_excludes_full_skill_stylist_and_existing_pairs(self):
+        app = self._make_isolated_app("isolated-staff-service-filter-test")
+        try:
+            runner = app.test_cli_runner()
+            with mock.patch.dict(os.environ, {"SEED_PASSWORD": ""}, clear=False):
+                self.assertEqual(runner.invoke(args=["seed"]).exit_code, 0)
+
+            admin_client, res = self._login_as(app, "admin@example.com", DEFAULT_DEMO_PASSWORD)
+            self.assertEqual(res.status_code, 302)
+
+            page = admin_client.get("/admin/staff-services/new")
+            self.assertEqual(page.status_code, 200)
+            body = page.get_data(as_text=True)
+
+            stylist_select = re.search(
+                r'<select[^>]*id="stylist_id"[^>]*>(.*?)</select>', body, re.DOTALL
+            )
+            service_select = re.search(
+                r'<select[^>]*id="service_id"[^>]*>(.*?)</select>', body, re.DOTALL
+            )
+            self.assertIsNotNone(stylist_select)
+            self.assertIsNotNone(service_select)
+
+            # Demo Stylist 1 already offers all 4 services and must not be listed.
+            self.assertNotIn("Demo Stylist 1", stylist_select.group(1))
+            for idx in range(2, 7):
+                self.assertIn(f"Demo Stylist {idx}", stylist_select.group(1))
+
+            # Demo Stylist 2 (first remaining) only lacks Facial.
+            service_labels = re.findall(r"<option[^>]*>([^<]+)</option>", service_select.group(1))
+            self.assertEqual(service_labels, ["Facial"])
+
+            # Embedded JSON map matches the exact unlinked pairs for every stylist.
+            map_match = re.search(r'data-missing-services="([^"]+)"', body)
+            self.assertIsNotNone(map_match)
+            missing_map = json.loads(html.unescape(map_match.group(1)))
+            with app.app_context():
+                stylists = {
+                    u.email: str(u.id)
+                    for u in db.session.scalars(select(User).where(User.role == "stylist")).all()
+                }
+                self.assertNotIn(stylists["stylist1@example.com"], missing_map)
+                self.assertEqual(
+                    [item["name"] for item in missing_map[stylists["stylist2@example.com"]]],
+                    ["Facial"],
+                )
+                self.assertEqual(
+                    [item["name"] for item in missing_map[stylists["stylist3@example.com"]]],
+                    ["Colouring", "Perm"],
+                )
+                self.assertEqual(
+                    [item["name"] for item in missing_map[stylists["stylist6@example.com"]]],
+                    ["Colouring", "Haircut"],
+                )
+
+                # Assigning every remaining pair shows the empty state cleanly.
+                all_services = db.session.scalars(select(Service)).all()
+                existing = set(
+                    db.session.execute(
+                        select(StaffService.stylist_id, StaffService.service_id)
+                    ).all()
+                )
+                for uid_str in stylists.values():
+                    uid = int(uid_str)
+                    for service in all_services:
+                        if (uid, service.id) not in existing:
+                            db.session.add(StaffService(stylist_id=uid, service_id=service.id))
+                db.session.commit()
+
+            empty_html = admin_client.get("/admin/staff-services/new").get_data(as_text=True)
+            self.assertIn("Every stylist is already assigned to every service.", empty_html)
+            self.assertNotIn('id="stylist_id"', empty_html)
+        finally:
+            self._dispose_app(app)
+
+    def test_admin_saves_redirect_303_with_ok_flash(self):
+        app = self._make_isolated_app("isolated-admin-save-flash-test")
+        try:
+            runner = app.test_cli_runner()
+            with mock.patch.dict(os.environ, {"SEED_PASSWORD": ""}, clear=False):
+                self.assertEqual(runner.invoke(args=["seed"]).exit_code, 0)
+
+            admin_client, res = self._login_as(app, "admin@example.com", DEFAULT_DEMO_PASSWORD)
+            self.assertEqual(res.status_code, 302)
+
+            def form_token(path):
+                resp = admin_client.get(path)
+                self.assertEqual(resp.status_code, 200)
+                parser = _CsrfTokenParser()
+                parser.feed(resp.get_data(as_text=True))
+                self.assertTrue(parser.token)
+                return parser.token
+
+            with app.app_context():
+                haircut = db.session.scalar(select(Service).where(Service.name == "Haircut"))
+                facial = db.session.scalar(select(Service).where(Service.name == "Facial"))
+                stylist2 = db.session.scalar(select(User).where(User.email == "stylist2@example.com"))
+                haircut_id, facial_id, stylist2_id = haircut.id, facial.id, stylist2.id
+                next_ws_id = (db.session.scalar(select(db.func.max(Workstation.id))) or 0) + 1
+                next_shift_id = (db.session.scalar(select(db.func.max(WorkingShift.id))) or 0) + 1
+                next_unavail_id = (db.session.scalar(select(db.func.max(Unavailability.id))) or 0) + 1
+
+            # 1. Edit service
+            token = form_token(f"/admin/services/{haircut_id}/edit")
+            r_srv = admin_client.post(
+                f"/admin/services/{haircut_id}/edit",
+                data={
+                    "csrf_token": token,
+                    "id": str(haircut_id),
+                    "name": "Haircut",
+                    "description": "Wash, cut, and finish.",
+                    "price_minor": "2500",
+                    "duration_minutes": "30",
+                    "required_workstation_type": "chair",
+                },
+            )
+            self.assertEqual(r_srv.status_code, 303)
+            srv_list = admin_client.get(r_srv.headers["Location"]).get_data(as_text=True)
+            self.assertIn('class="alert alert--ok"', srv_list)
+            self.assertIn("Haircut", srv_list)
+
+            # 2. Add staff skill
+            token = form_token("/admin/staff-services/new")
+            r_skill = admin_client.post(
+                "/admin/staff-services/add",
+                data={
+                    "csrf_token": token,
+                    "stylist_id": str(stylist2_id),
+                    "service_id": str(facial_id),
+                },
+            )
+            self.assertEqual(r_skill.status_code, 303)
+            skill_list = admin_client.get(r_skill.headers["Location"]).get_data(as_text=True)
+            self.assertIn('class="alert alert--ok"', skill_list)
+            self.assertIn("Facial", skill_list)
+
+            # 3. Add workstation + toggle workstation
+            token = form_token("/admin/workstations/new")
+            r_ws = admin_client.post(
+                f"/admin/workstations/{next_ws_id}/add",
+                data={
+                    "csrf_token": token,
+                    "id": str(next_ws_id),
+                    "label": "Chair 6",
+                    "workstation_type": "chair",
+                },
+            )
+            self.assertEqual(r_ws.status_code, 303)
+            ws_list = admin_client.get(r_ws.headers["Location"]).get_data(as_text=True)
+            self.assertIn('class="alert alert--ok"', ws_list)
+            self.assertIn("Chair 6", ws_list)
+
+            r_toggle = admin_client.post(
+                f"/admin/workstations/{next_ws_id}/toggle",
+                headers={"X-CSRFToken": token, "Accept": "application/json"},
+            )
+            self.assertEqual(r_toggle.status_code, 200)
+            ws_after_toggle = admin_client.get("/admin/workstations").get_data(as_text=True)
+            self.assertIn('class="alert alert--ok"', ws_after_toggle)
+            self.assertIn("disabled", ws_after_toggle)
+
+            # 4. Add shift
+            token = form_token("/admin/shifts/new")
+            future_day = (datetime.now().date() + timedelta(days=12)).isoformat()
+            r_shift = admin_client.post(
+                f"/admin/shifts/{next_shift_id}/add",
+                data={
+                    "csrf_token": token,
+                    "id": str(next_shift_id),
+                    "stylist_id": str(stylist2_id),
+                    "work_date": future_day,
+                    "start_time": "09:00",
+                    "end_time": "17:00",
+                },
+            )
+            self.assertEqual(r_shift.status_code, 303)
+            shift_list = admin_client.get(r_shift.headers["Location"]).get_data(as_text=True)
+            self.assertIn('class="alert alert--ok"', shift_list)
+            self.assertIn("Working shift added.", shift_list)
+
+            # 5. Add unavailability
+            token = form_token("/admin/unavailability/new")
+            r_unavail = admin_client.post(
+                f"/admin/unavailability/{next_unavail_id}/add",
+                data={
+                    "csrf_token": token,
+                    "id": str(next_unavail_id),
+                    "stylist_id": str(stylist2_id),
+                    "starts_at": f"{future_day}T12:00",
+                    "ends_at": f"{future_day}T13:00",
+                    "reason": "break",
+                },
+            )
+            self.assertEqual(r_unavail.status_code, 303)
+            unavail_list = admin_client.get(r_unavail.headers["Location"]).get_data(as_text=True)
+            self.assertIn('class="alert alert--ok"', unavail_list)
+            self.assertIn("Unavailability added.", unavail_list)
         finally:
             self._dispose_app(app)
 

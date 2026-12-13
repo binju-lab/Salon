@@ -10,7 +10,9 @@
     </div>
 
     <div class="card card--pad">
-        <form method="post" action="{{ url_for('admin.submitStaffService', op=op) }}" novalidate>
+        {% if has_available_pairs %}
+        <form method="post" action="{{ url_for('admin.submitStaffService', op=op) }}"
+              data-missing-services="{{ missing_by_stylist | tojson | forceescape }}" novalidate>
             {{ form.hidden_tag() }}
 
             {% set fields = [
@@ -34,6 +36,11 @@
                 <button type="reset" class="btn btn--ghost">Reset</button>
             </div>
         </form>
+        {% else %}
+        <div class="empty">
+            <span class="empty__body">Every stylist is already assigned to every service.</span>
+        </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

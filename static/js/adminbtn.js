@@ -145,3 +145,40 @@ async function deleteUnavailability(id) {
         console.error(error);
     }
 }
+
+function initStaffServiceForm() {
+    const form = document.querySelector("form[data-missing-services]");
+    if (!form) return;
+    const stylistSelect = form.querySelector('select[name="stylist_id"]');
+    const serviceSelect = form.querySelector('select[name="service_id"]');
+    if (!stylistSelect || !serviceSelect) return;
+
+    let missingByStylist = {};
+    try {
+        missingByStylist = JSON.parse(form.dataset.missingServices || "{}");
+    } catch (error) {
+        console.error("Invalid staff-service map:", error);
+        return;
+    }
+
+    const syncServices = () => {
+        const options = missingByStylist[stylistSelect.value] || [];
+        const previous = serviceSelect.value;
+        serviceSelect.innerHTML = "";
+        for (const item of options) {
+            const opt = document.createElement("option");
+            opt.value = item.id;
+            opt.textContent = item.name;
+            if (item.id === previous) opt.selected = true;
+            serviceSelect.appendChild(opt);
+        }
+    };
+
+    stylistSelect.addEventListener("change", syncServices);
+    form.addEventListener("reset", () => {
+        window.setTimeout(syncServices, 0);
+    });
+    syncServices();
+}
+
+initStaffServiceForm();

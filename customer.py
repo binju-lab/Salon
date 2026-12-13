@@ -254,6 +254,7 @@ def _appointments_payload():
         item = _appointment_payload(row, now)
         item["is_started"] = now >= row.starts_at
         item["is_past"] = now >= row.ends_at
+        item["arrived_time"] = _format_time(row.arrived_at)
         payload.append(item)
     return payload
 

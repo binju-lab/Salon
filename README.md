@@ -65,15 +65,15 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-当前全量测试为 **Ran 181 tests, OK**：
+当前全量测试为 **Ran 185 tests, OK**：
 
 | 文件 | 数量 |
 |---|---|
 | `test_auth.py` | 25 |
-| `test_contracts.py` | 27 |
+| `test_contracts.py` | 30 |
 | `test_end_to_end.py` | 7 |
 | `test_booking_rules.py` | 72 |
-| `test_customer.py` | 50 |
+| `test_customer.py` | 51 |
 
 员工端与管理端的自动化测试仍在 `tests/test_staff_admin.py` 里待补。
 

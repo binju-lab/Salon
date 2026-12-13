@@ -54,7 +54,12 @@
                 <td data-label="Price"><span class="price">{{ appointment.price }}</span></td>
                 <td data-label="Status">
                     {# The status is the database value: only staff can close a booking. #}
-                    <span class="badge badge--{{ appointment.status }}">{{ status_label(appointment.status) }}</span>
+                    <span class="cell-stack">
+                        <span><span class="badge badge--{{ appointment.status }}">{{ status_label(appointment.status) }}</span></span>
+                        {% if appointment.arrived_at %}
+                        <small data-arrived-at="{{ appointment.arrived_at }}">Arrived {{ appointment.arrived_time }}</small>
+                        {% endif %}
+                    </span>
                 </td>
                 <td data-label="Actions" class="is-actions">
                     <div class="actions">

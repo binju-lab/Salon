@@ -133,7 +133,8 @@ def submitService(id,op):
             case "add":
                 db.session.add(data)
                 db.session.commit()
-                return redirect(url_for('admin.services'))
+                flash(f'Service "{data.name}" added.', "ok")
+                return redirect(url_for('admin.services'), code=303)
             case "edit":
                 ser = db.session.query(Service).get({"id":int(id)})
                 ser.name = data.name
@@ -143,7 +144,8 @@ def submitService(id,op):
                 ser.required_workstation_type = data.required_workstation_type
                 ser.is_active = data.is_active
                 db.session.commit()
-                return redirect(url_for('admin.services'))
+                flash(f'Service "{ser.name}" updated.', "ok")
+                return redirect(url_for('admin.services'), code=303)
             case _:
                 abort(400, description=f"Unknown operation: {op}")
     else:
@@ -177,20 +179,75 @@ def toggleService(id):
     service = db.session.query(Service).get({"id":int(id)})
     service.is_active = service.is_active == False
     db.session.commit()
+    flash(
+        f'Service "{service.name}" {"enabled" if service.is_active else "disabled"}.',
+        "ok",
+    )
 
     return jsonify({
         "message": "the service is toggled",
         "redirect_url": "/admin/services"})
 
 # staff-service (add only) -----------------------------------------------------------------------------------
+def _available_staff_service_options():
+    """Return stylists who still lack at least one service and their missing services."""
+    stylists = (
+        db.session.query(User)
+        .filter(User.role == "stylist")
+        .order_by(User.name)
+        .all()
+    )
+    services = db.session.query(Service).order_by(Service.name).all()
+    existing_pairs = {
+        (row.stylist_id, row.service_id)
+        for row in db.session.query(StaffService.stylist_id, StaffService.service_id).all()
+    }
+    stylist_choices = []
+    missing_by_stylist = {}
+    for stylist in stylists:
+        missing = [
+            (str(service.id), service.name)
+            for service in services
+            if (stylist.id, service.id) not in existing_pairs
+        ]
+        if missing:
+            stylist_choices.append((str(stylist.id), stylist.name))
+            missing_by_stylist[str(stylist.id)] = [
+                {"id": sid, "name": name} for sid, name in missing
+            ]
+    return stylist_choices, missing_by_stylist
+
+
+def _render_add_staff_service(form, op="add", selected_stylist=None):
+    stylist_choices, missing_by_stylist = _available_staff_service_options()
+    form.stylist_id.choices = stylist_choices
+    if stylist_choices:
+        if selected_stylist not in missing_by_stylist:
+            selected_stylist = stylist_choices[0][0]
+        form.stylist_id.data = selected_stylist
+        form.service_id.choices = [
+            (item["id"], item["name"]) for item in missing_by_stylist[selected_stylist]
+        ]
+    else:
+        form.service_id.choices = []
+    return render_template(
+        'admin/editStaffService.html',
+        user=getCurrentAdmin(),
+        form=form,
+        op=op,
+        missing_by_stylist=missing_by_stylist,
+        has_available_pairs=bool(stylist_choices),
+    )
+
+
 # staff-servicet添加跳转
 @admin.get('/staff-services/new')
 @roles_required("admin")
 def addStaffService():
     form = StaffServiceForm(obj=None)
-    form.stylist_id.choices = getStylistOptions()
-    form.service_id.choices = getServiceOptions()
-    return render_template('admin/editStaffService.html', user=getCurrentAdmin(), form=form, op="add")
+    return _render_add_staff_service(
+        form, op="add", selected_stylist=request.args.get("stylist_id")
+    )
 
 # staff-service表单提交
 @admin.post('/staff-services/<op>')
@@ -218,11 +275,17 @@ def submitStaffService(op):
                     StaffService(stylist_id=stylist_id, service_id=service_id)
                 )
                 db.session.commit()
-                return redirect(url_for('admin.staff_services'))
+                stylist = db.session.get(User, stylist_id)
+                service = db.session.get(Service, service_id)
+                if stylist and service:
+                    flash(f'Assigned "{service.name}" to {stylist.name}.', "ok")
+                else:
+                    flash("Staff skill added.", "ok")
+                return redirect(url_for('admin.staff_services'), code=303)
             case _:
                 abort(400, description=f"Unknown operation: {op}")
     else:
-        return render_template('admin/editStaffService.html', user=getCurrentAdmin(), form=form, op=op)
+        return _render_add_staff_service(form, op=op, selected_stylist=form.stylist_id.data)
 
 # staff-service表单
 class StaffServiceForm(FlaskForm):
@@ -240,6 +303,7 @@ def deleteStaffService(stylistId,serviceId):
         db.session.delete(staffservice)
         db.session.commit()
         message = "the staff-service is deleted"
+        flash("Staff skill removed.", "ok")
 
     return jsonify({
         "message": message,
@@ -279,13 +343,15 @@ def submitWorkstation(id, op):
             case "add":
                 db.session.add(data)
                 db.session.commit()
-                return redirect(url_for('admin.workstations'))
+                flash(f'Workstation "{data.label}" added.', "ok")
+                return redirect(url_for('admin.workstations'), code=303)
             case "edit":
                 ws = db.session.query(Workstation).get({"id": int(id)})
                 ws.label = data.label
                 ws.workstation_type = data.workstation_type
                 db.session.commit()
-                return redirect(url_for('admin.workstations'))
+                flash(f'Workstation "{ws.label}" updated.', "ok")
+                return redirect(url_for('admin.workstations'), code=303)
             case _:
                 abort(400, description=f"Unknown operation: {op}")
     else:
@@ -309,6 +375,10 @@ def toggleWorkstation(id):
     workstation = db.session.query(Workstation).get({"id":int(id)})
     workstation.is_active = workstation.is_active == False
     db.session.commit()
+    flash(
+        f'Workstation "{workstation.label}" {"enabled" if workstation.is_active else "disabled"}.',
+        "ok",
+    )
 
     return jsonify({
         "message": "the workstation is toggled",
@@ -352,7 +422,8 @@ def submitShift(id, op):
             case "add":
                 db.session.add(data)
                 db.session.commit()
-                return redirect(url_for('admin.shifts'))
+                flash("Working shift added.", "ok")
+                return redirect(url_for('admin.shifts'), code=303)
             case "edit":
                 sh = db.session.query(WorkingShift).get({"id": int(id)})
                 sh.stylist_id = data.stylist_id
@@ -360,7 +431,8 @@ def submitShift(id, op):
                 sh.start_time = data.start_time
                 sh.end_time = data.end_time
                 db.session.commit()
-                return redirect(url_for('admin.shifts'))
+                flash("Working shift updated.", "ok")
+                return redirect(url_for('admin.shifts'), code=303)
             case _:
                 abort(400, description=f"Unknown operation: {op}")
     else:
@@ -400,6 +472,7 @@ def deleteShift(id):
         db.session.delete(shift)
         db.session.commit()
         message = "the shift is deleted"
+        flash("Working shift deleted.", "ok")
 
     return jsonify({
         "message": message,
@@ -443,7 +516,8 @@ def submitUnavailability(id, op):
             case "add":
                 db.session.add(data)
                 db.session.commit()
-                return redirect(url_for('admin.unavailability'))
+                flash("Unavailability added.", "ok")
+                return redirect(url_for('admin.unavailability'), code=303)
             case "edit":
                 ua = db.session.query(Unavailability).get({"id": int(id)})
                 ua.stylist_id = data.stylist_id
@@ -451,7 +525,8 @@ def submitUnavailability(id, op):
                 ua.ends_at = data.ends_at
                 ua.reason = data.reason
                 db.session.commit()
-                return redirect(url_for('admin.unavailability'))
+                flash("Unavailability updated.", "ok")
+                return redirect(url_for('admin.unavailability'), code=303)
             case _:
                 abort(400, description=f"Unknown operation: {op}")
     else:
@@ -488,6 +563,7 @@ def deleteUnavailability(id):
         db.session.delete(unavailability)
         db.session.commit()
         message = "the unavailability is deleted"
+        flash("Unavailability deleted.", "ok")
 
     return jsonify({
         "message": message,
