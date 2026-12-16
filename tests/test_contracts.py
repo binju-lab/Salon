@@ -1056,17 +1056,23 @@ class SeedPreservationTests(unittest.TestCase):
                 stylist6 = db.session.scalar(select(User).where(User.email == "stylist6@example.com"))
                 perm_id, facial_id, stylist6_id = perm.id, facial.id, stylist6.id
 
-            # Public catalogue displays all 4 services and Perm & Dye station copy.
+            # Public catalogue displays all 4 services, their 4 photos, and Perm & Dye station copy.
             anon = app.test_client()
             services_html = anon.get("/services").get_data(as_text=True)
             self.assertIn('data-service-count="4"', services_html)
             for name in ("Haircut", "Colouring", "Perm", "Facial"):
                 self.assertIn(name, services_html)
+                img_path = f"/static/img/service-{name.lower()}.jpg"
+                self.assertIn(img_path, services_html)
+                img_resp = anon.get(img_path)
+                self.assertEqual(img_resp.status_code, 200)
+                img_resp.close()
             self.assertIn("Perm &amp; Dye station", services_html)
             self.assertNotIn("Colouring station", services_html)
 
-            # Perm detail page lists only the 4 Perm-qualified stylists.
+            # Perm detail page lists only the 4 Perm-qualified stylists and renders its photo.
             perm_html = anon.get(f"/services/{perm_id}").get_data(as_text=True)
+            self.assertIn("/static/img/service-perm.jpg", perm_html)
             for expected_name in ("Demo Stylist 1", "Demo Stylist 2", "Demo Stylist 4", "Demo Stylist 6"):
                 self.assertIn(expected_name, perm_html)
             for excluded_name in ("Demo Stylist 3", "Demo Stylist 5"):

@@ -237,7 +237,9 @@ class SeedTests(unittest.TestCase):
             soon_booking, next_day_booking = bookings
             self.assertEqual(soon_booking.status, "confirmed")
             self.assertGreater(soon_booking.starts_at, now)
-            self.assertLessEqual(soon_booking.starts_at, now + timedelta(hours=2))
+            # Outside opening hours, seed moves the "soon" booking to the 09:15 opening.
+            if soon_booking.starts_at > now + timedelta(hours=2):
+                self.assertEqual(soon_booking.starts_at.time(), time(9, 15))
             self.assertEqual(soon_booking.ends_at, soon_booking.starts_at + timedelta(minutes=30))
             self.assertEqual(next_day_booking.status, "confirmed")
             self.assertGreater(next_day_booking.starts_at, now + timedelta(hours=2))
