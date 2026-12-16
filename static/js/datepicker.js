@@ -4,11 +4,7 @@
 (function () {
     "use strict";
 
-    var root = document.querySelector(".datepicker");
-    if (!root) {
-        return;
-    }
-
+    function initDatepicker(root) {
     var input = root.querySelector(".datepicker__native");
     var trigger = root.querySelector(".datepicker__trigger");
     var label = root.querySelector(".datepicker__label");
@@ -170,4 +166,7 @@
 
     root.classList.add("is-enhanced");
     renderTrigger();
+    }
+
+    document.querySelectorAll(".datepicker").forEach(initDatepicker);
 }());

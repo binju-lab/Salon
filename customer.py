@@ -33,6 +33,8 @@ _HIGHLIGHT = re.compile(r"\*\*(.+?)\*\*")
 SERVICE_PHOTOS = {
     "haircut": "img/service-haircut.jpg",
     "colouring": "img/service-colouring.jpg",
+    "facial": "img/service-facial.jpg",
+    # Perm has no photo yet.
 }
 
 

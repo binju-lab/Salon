@@ -23,7 +23,7 @@
             </thead>
             <tbody>
                 {# One row per stylist: the links for each service are grouped here. #}
-                {% for stylist_id, links in staff_services|groupby("stylist_id") %}
+                {% for stylist_id, links in staff_services %}
                 <tr data-id="{{ stylist_id }}">
                     <td>{{ account_no("stylist", stylist_id) }}</td>
                     <td>{{ links[0].stylist.name }}</td>

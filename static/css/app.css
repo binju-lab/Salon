@@ -2750,3 +2750,68 @@ select.input {
     border-color: var(--muted);
     color: var(--ink);
 }
+/* Add / edit forms sit in one centred card, like the sign-in page. */
+.admin-block.form-shell {
+    width: min(100%, 28rem);
+    margin: 0 auto 2rem;
+}
+
+.field > .form-ref {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+/* Add / edit cards: pill actions in the lower right, green Save on the right. */
+.form-shell .form-actions {
+    justify-content: flex-end;
+    align-items: center;
+}
+
+.form-shell .form-actions .btn {
+    border-radius: 999px;
+    padding: .55rem 1.4rem;
+}
+
+.form-shell .form-actions .btn--ok {
+    background: var(--ok);
+    border-color: var(--ok);
+    color: #fff;
+}
+
+.form-shell .form-actions .btn--ok:hover {
+    background: #136c34;
+    border-color: #136c34;
+    color: #fff;
+}
+
+/* The site calendar fills the field, like every other input in the card. */
+.form-shell .datepicker {
+    display: block;
+    width: 100%;
+}
+
+.form-shell .datepicker__trigger {
+    width: 100%;
+    justify-content: space-between;
+    color: var(--ink);
+}
+
+.datetime-parts {
+    display: flex;
+    gap: .6rem;
+    align-items: stretch;
+}
+
+.datetime-parts .datepicker {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.datetime-parts .datepicker__trigger {
+    height: 100%;
+}
+
+.datetime-parts input[type="time"] {
+    flex: 0 0 8rem;
+}

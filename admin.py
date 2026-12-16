@@ -1,3 +1,5 @@
+from itertools import groupby
+
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_wtf import FlaskForm
 from wtforms import DateField, DateTimeLocalField, HiddenField, IntegerField, SelectField, StringField, SubmitField, TimeField
@@ -72,7 +74,14 @@ def services():
 @admin.get('/staff-services')
 @roles_required("admin")
 def staff_services():
-    pager = _paginate(getStaffServices())
+    # Paginate whole stylists, never their individual links: a page of links
+    # would cut a stylist's services in half and look like missing skills.
+    links = getStaffServices().order_by(StaffService.stylist_id, StaffService.service_id).all()
+    groups = [
+        (stylist_id, list(items))
+        for stylist_id, items in groupby(links, key=lambda link: link.stylist_id)
+    ]
+    pager = _paginate(groups)
     return render_template('admin/adminStaffServices.html', user=getCurrentAdmin(), staff_services=pager['items'], pager=pager)
 @admin.get('/workstations')
 @roles_required("admin")

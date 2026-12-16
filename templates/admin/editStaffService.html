@@ -3,10 +3,10 @@
 {% extends "admin/baseAdmin.html" %}
 
 {% block admin_service %}
-<div class="admin-block">
+<div class="admin-block form-shell">
     <div class="admin-block__head">
-        <h2>{{ "Edit" if op == "edit" else "New" }} staff service</h2>
-        <a class="btn btn--sm btn--ghost" href="{{ url_for('admin.staff_services') }}">Back to staff services</a>
+        <h2><span class="hl">{{ "Edit" if op == "edit" else "New" }}</span> staff service</h2>
+        <a class="btn btn--add" href="{{ url_for('admin.staff_services') }}">Back to staff services</a>
     </div>
 
     <div class="card card--pad">
@@ -32,8 +32,8 @@
             {% endfor %}
 
             <div class="form-actions">
-                <button type="submit" class="btn btn--primary">Save</button>
-                <button type="reset" class="btn btn--ghost">Reset</button>
+                <button type="reset" class="btn">Reset</button>
+                <button type="submit" class="btn btn--ok">Save</button>
             </div>
         </form>
         {% else %}

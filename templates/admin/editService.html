@@ -2,10 +2,10 @@
 {% extends "admin/baseAdmin.html" %}
 
 {% block admin_service %}
-<div class="admin-block">
+<div class="admin-block form-shell">
     <div class="admin-block__head">
-        <h2>{{ "Edit" if op == "edit" else "New" }} service</h2>
-        <a class="btn btn--sm btn--ghost" href="{{ url_for('admin.services') }}">Back to services</a>
+        <h2><span class="hl">{{ "Edit" if op == "edit" else "New" }}</span> service</h2>
+        <a class="btn btn--add" href="{{ url_for('admin.services') }}">Back to services</a>
     </div>
 
     <div class="card card--pad">
@@ -13,8 +13,8 @@
             {{ form.hidden_tag() }}
 
             <div class="field">
-                <label for="service-id">Reference</label>
-                <input class="input" id="service-id" type="text" value="{% if form.id.data %}# {{ '%02d' % (form.id.data | int) }}{% endif %}" readonly>
+                <span class="label">Reference</span>
+                <p class="form-ref hl">{% if form.id.data %}# {{ '%02d' % (form.id.data | int) }}{% endif %}</p>
             </div>
 
             {% set fields = [
@@ -37,8 +37,8 @@
             {% endfor %}
 
             <div class="form-actions">
-                <button type="submit" class="btn btn--primary">Save</button>
-                <button type="reset" class="btn btn--ghost">Reset</button>
+                <button type="reset" class="btn">Reset</button>
+                <button type="submit" class="btn btn--ok">Save</button>
             </div>
         </form>
     </div>
